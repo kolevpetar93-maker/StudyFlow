@@ -27,12 +27,19 @@ ThemeData studyTheme(Brightness brightness) {
       surface: surface,
       onSurface: ink,
     ),
-    appBarTheme: AppBarTheme(backgroundColor: bg, foregroundColor: ink, elevation: 0),
+    appBarTheme: AppBarTheme(
+      backgroundColor: bg,
+      foregroundColor: ink,
+      elevation: 0,
+    ),
     cardTheme: CardThemeData(
-      color: surface, elevation: 0,
+      color: surface,
+      elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(22),
-        side: BorderSide(color: dark ? const Color(0xFF454039) : const Color(0xFFE8E0D6)),
+        side: BorderSide(
+          color: dark ? const Color(0xFF454039) : const Color(0xFFE8E0D6),
+        ),
       ),
     ),
     filledButtonTheme: FilledButtonThemeData(
@@ -58,8 +65,12 @@ class SoftCard extends StatelessWidget {
   final Widget child;
   final Color? color;
   final EdgeInsetsGeometry padding;
-  const SoftCard({super.key, required this.child, this.color,
-    this.padding = const EdgeInsets.all(20)});
+  const SoftCard({
+    super.key,
+    required this.child,
+    this.color,
+    this.padding = const EdgeInsets.all(20),
+  });
   @override
   Widget build(BuildContext context) => Card(
     color: color,
@@ -74,7 +85,11 @@ class SectionLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Text(
     text.toUpperCase(),
-    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800,
-      letterSpacing: 1.9, color: Theme.of(context).colorScheme.primary),
+    style: TextStyle(
+      fontSize: 11,
+      fontWeight: FontWeight.w800,
+      letterSpacing: 1.9,
+      color: Theme.of(context).colorScheme.primary,
+    ),
   );
 }

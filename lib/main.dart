@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import 'screens/dashboard_screen.dart';
 import 'screens/pomodoro_screen.dart';
 import 'services/study_store.dart';
@@ -22,13 +23,22 @@ class _StudyFlowAppState extends State<StudyFlowApp> {
   int _selected = 0;
 
   static const _labels = [
-    'Pregled', 'Učni načrt', 'Gradivo', 'Pomodoro',
-    'Kviz znanja', 'Napredek', 'Nastavitve',
+    'Pregled',
+    'Učni načrt',
+    'Gradivo',
+    'Pomodoro',
+    'Kviz znanja',
+    'Napredek',
+    'Nastavitve',
   ];
   static const _icons = [
-    Icons.home_outlined, Icons.calendar_today_outlined,
-    Icons.book_outlined, Icons.hourglass_bottom_outlined,
-    Icons.quiz_outlined, Icons.bar_chart_outlined, Icons.settings_outlined,
+    Icons.home_outlined,
+    Icons.calendar_today_outlined,
+    Icons.book_outlined,
+    Icons.hourglass_bottom_outlined,
+    Icons.quiz_outlined,
+    Icons.bar_chart_outlined,
+    Icons.settings_outlined,
   ];
 
   @override
@@ -50,9 +60,11 @@ class _StudyFlowAppState extends State<StudyFlowApp> {
       case 3:
         return PomodoroScreen(store: _store);
       default:
-        return _ComingSoon(title: _labels[_selected],
+        return _ComingSoon(
+          title: _labels[_selected],
           icon: _icons[_selected],
-          onBack: () => setState(() => _selected = 0));
+          onBack: () => setState(() => _selected = 0),
+        );
     }
   }
 
@@ -63,55 +75,83 @@ class _StudyFlowAppState extends State<StudyFlowApp> {
     theme: studyTheme(Brightness.light),
     darkTheme: studyTheme(Brightness.dark),
     themeMode: _dark ? ThemeMode.dark : ThemeMode.light,
-    home: LayoutBuilder(builder: (context, constraints) {
-      final desktop = constraints.maxWidth >= 1050;
-      return Scaffold(
-        body: desktop
-            ? Row(children: [
-                _Sidebar(
-                  selected: _selected,
-                  onSelect: (i) => setState(() => _selected = i),
-                  labels: _labels,
-                  icons: _icons,
-                ),
-                Expanded(child: Padding(
-                  padding: const EdgeInsets.fromLTRB(35, 22, 37, 0),
-                  child: Column(children: [
+    home: LayoutBuilder(
+      builder: (context, constraints) {
+        final desktop = constraints.maxWidth >= 1050;
+        return Scaffold(
+          body: desktop
+              ? Row(
+                  children: [
+                    _Sidebar(
+                      selected: _selected,
+                      onSelect: (i) => setState(() => _selected = i),
+                      labels: _labels,
+                      icons: _icons,
+                    ),
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(35, 22, 37, 0),
+                        child: Column(
+                          children: [
+                            _TopToolbar(
+                              title: _labels[_selected],
+                              isDark: _dark,
+                              toggleTheme: () => setState(() => _dark = !_dark),
+                              compact: false,
+                            ),
+                            const SizedBox(height: 14),
+                            Expanded(child: _selectedBody()),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                )
+              : Column(
+                  children: [
                     _TopToolbar(
                       title: _labels[_selected],
                       isDark: _dark,
                       toggleTheme: () => setState(() => _dark = !_dark),
-                      compact: false,
+                      compact: true,
                     ),
-                    const SizedBox(height: 14),
                     Expanded(child: _selectedBody()),
-                  ]),
-                )),
-              ])
-            : Column(children: [
-                _TopToolbar(
-                  title: _labels[_selected],
-                  isDark: _dark,
-                  toggleTheme: () => setState(() => _dark = !_dark),
-                  compact: true,
+                  ],
                 ),
-                Expanded(child: _selectedBody()),
-              ]),
-        bottomNavigationBar: desktop ? null : NavigationBar(
-          height: 74,
-          selectedIndex: _mobileIndex(_selected),
-          onDestinationSelected: (i) => setState(() => _selected = [0, 1, 2, 3, 5][i]),
-          destinations: const [
-            NavigationDestination(icon: Icon(Icons.home_outlined),
-                selectedIcon: Icon(Icons.home_rounded), label: 'Danes'),
-            NavigationDestination(icon: Icon(Icons.calendar_today_outlined), label: 'Načrt'),
-            NavigationDestination(icon: Icon(Icons.book_outlined), label: 'Gradivo'),
-            NavigationDestination(icon: Icon(Icons.hourglass_bottom_outlined), label: 'Fokus'),
-            NavigationDestination(icon: Icon(Icons.bar_chart_outlined), label: 'Napredek'),
-          ],
-        ),
-      );
-    }),
+          bottomNavigationBar: desktop
+              ? null
+              : NavigationBar(
+                  height: 74,
+                  selectedIndex: _mobileIndex(_selected),
+                  onDestinationSelected: (i) =>
+                      setState(() => _selected = [0, 1, 2, 3, 5][i]),
+                  destinations: const [
+                    NavigationDestination(
+                      icon: Icon(Icons.home_outlined),
+                      selectedIcon: Icon(Icons.home_rounded),
+                      label: 'Danes',
+                    ),
+                    NavigationDestination(
+                      icon: Icon(Icons.calendar_today_outlined),
+                      label: 'Načrt',
+                    ),
+                    NavigationDestination(
+                      icon: Icon(Icons.book_outlined),
+                      label: 'Gradivo',
+                    ),
+                    NavigationDestination(
+                      icon: Icon(Icons.hourglass_bottom_outlined),
+                      label: 'Fokus',
+                    ),
+                    NavigationDestination(
+                      icon: Icon(Icons.bar_chart_outlined),
+                      label: 'Napredek',
+                    ),
+                  ],
+                ),
+        );
+      },
+    ),
   );
 
   int _mobileIndex(int index) {
@@ -125,8 +165,12 @@ class _Sidebar extends StatelessWidget {
   final ValueChanged<int> onSelect;
   final List<String> labels;
   final List<IconData> icons;
-  const _Sidebar({required this.selected, required this.onSelect,
-    required this.labels, required this.icons});
+  const _Sidebar({
+    required this.selected,
+    required this.onSelect,
+    required this.labels,
+    required this.icons,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -135,55 +179,117 @@ class _Sidebar extends StatelessWidget {
     return Container(
       width: 284,
       padding: const EdgeInsets.fromLTRB(30, 31, 24, 27),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Container(width: 38, height: 38,
-            decoration: BoxDecoration(
-              border: Border.all(color: Theme.of(context).colorScheme.primary),
-              borderRadius: BorderRadius.circular(12)),
-            child: Icon(Icons.hourglass_bottom_outlined,
-              color: Theme.of(context).colorScheme.primary)),
-          const SizedBox(width: 11),
-          Text('StudyFlow', style: TextStyle(fontSize: 21,
-            fontWeight: FontWeight.w800,
-            color: Theme.of(context).colorScheme.onSurface)),
-        ]),
-        const SizedBox(height: 55),
-        for (var i = 0; i < labels.length; i++)
-          Padding(padding: const EdgeInsets.only(bottom: 8),
-            child: Material(
-              color: selected == i ? Theme.of(context).colorScheme.surface : Colors.transparent,
-              borderRadius: BorderRadius.circular(16),
-              child: InkWell(
-                onTap: () => onSelect(i),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  border: Border.all(
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(
+                  Icons.hourglass_bottom_outlined,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+              ),
+              const SizedBox(width: 11),
+              Text(
+                'StudyFlow',
+                style: TextStyle(
+                  fontSize: 21,
+                  fontWeight: FontWeight.w800,
+                  color: Theme.of(context).colorScheme.onSurface,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 55),
+          for (var i = 0; i < labels.length; i++)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Material(
+                color: selected == i
+                    ? Theme.of(context).colorScheme.surface
+                    : Colors.transparent,
                 borderRadius: BorderRadius.circular(16),
-                child: Padding(padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 14),
-                  child: Row(children: [
-                    Icon(icons[i], size: 21,
-                      color: selected == i ? Theme.of(context).colorScheme.primary : muted),
-                    const SizedBox(width: 15),
-                    Text(labels[i], style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700,
-                      color: selected == i ? Theme.of(context).colorScheme.primary : muted)),
-                  ])),
+                child: InkWell(
+                  onTap: () => onSelect(i),
+                  borderRadius: BorderRadius.circular(16),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 15,
+                      vertical: 14,
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          icons[i],
+                          size: 21,
+                          color: selected == i
+                              ? Theme.of(context).colorScheme.primary
+                              : muted,
+                        ),
+                        const SizedBox(width: 15),
+                        Text(
+                          labels[i],
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: selected == i
+                                ? Theme.of(context).colorScheme.primary
+                                : muted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ),
             ),
+          const Spacer(),
+          Divider(color: Theme.of(context).dividerColor.withValues(alpha: .35)),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              const CircleAvatar(
+                radius: 21,
+                backgroundColor: Color(0xFFEADDCF),
+                child: Text(
+                  'SF',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    color: StudyColors.cocoa,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 11),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Moj profil',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: Theme.of(context).colorScheme.onSurface,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  Text(
+                    'Študentski račun · demo',
+                    style: TextStyle(fontSize: 10.5, color: muted),
+                  ),
+                ],
+              ),
+            ],
           ),
-        const Spacer(),
-        Divider(color: Theme.of(context).dividerColor.withValues(alpha: .35)),
-        const SizedBox(height: 16),
-        Row(children: [
-          const CircleAvatar(radius: 21,
-            backgroundColor: Color(0xFFEADDCF),
-            child: Text('SF', style: TextStyle(fontWeight: FontWeight.w800,
-              color: StudyColors.cocoa))),
-          const SizedBox(width: 11),
-          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Moj profil', style: TextStyle(fontSize: 12,
-              color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w800)),
-            Text('Študentski račun · demo', style: TextStyle(fontSize: 10.5, color: muted)),
-          ]),
-        ]),
-      ]),
+        ],
+      ),
     );
   }
 }
@@ -193,47 +299,87 @@ class _TopToolbar extends StatelessWidget {
   final bool isDark;
   final VoidCallback toggleTheme;
   final bool compact;
-  const _TopToolbar({required this.title, required this.isDark,
-    required this.toggleTheme, required this.compact});
+  const _TopToolbar({
+    required this.title,
+    required this.isDark,
+    required this.toggleTheme,
+    required this.compact,
+  });
 
   @override
   Widget build(BuildContext context) {
     final muted = Theme.of(context).brightness == Brightness.dark
-        ? const Color(0xFFBDB2A7) : StudyColors.muted;
+        ? const Color(0xFFBDB2A7)
+        : StudyColors.muted;
     final foreground = Theme.of(context).colorScheme.onSurface;
     return Padding(
-      padding: EdgeInsets.fromLTRB(compact ? 17 : 0, compact ? 10 : 0,
-        compact ? 17 : 0, 6),
-      child: Row(children: [
-        if (compact) ...[
-          Icon(Icons.hourglass_bottom_outlined, size: 25,
-            color: Theme.of(context).colorScheme.primary),
-          const SizedBox(width: 8),
-          Text('StudyFlow', style: TextStyle(color: foreground,
-            fontWeight: FontWeight.w800, fontSize: 19)),
-        ] else ...[
-          Icon(Icons.home_outlined, size: 17, color: muted),
-          const SizedBox(width: 8),
-          Text('StudyFlow', style: TextStyle(color: muted, fontSize: 12)),
-          const SizedBox(width: 12),
-          Icon(Icons.chevron_right, size: 17, color: muted),
-          const SizedBox(width: 12),
-          Text(title, style: TextStyle(color: foreground,
-            fontWeight: FontWeight.w800, fontSize: 12)),
+      padding: EdgeInsets.fromLTRB(
+        compact ? 17 : 0,
+        compact ? 10 : 0,
+        compact ? 17 : 0,
+        6,
+      ),
+      child: Row(
+        children: [
+          if (compact) ...[
+            Icon(
+              Icons.hourglass_bottom_outlined,
+              size: 25,
+              color: Theme.of(context).colorScheme.primary,
+            ),
+            const SizedBox(width: 8),
+            Text(
+              'StudyFlow',
+              style: TextStyle(
+                color: foreground,
+                fontWeight: FontWeight.w800,
+                fontSize: 19,
+              ),
+            ),
+          ] else ...[
+            Icon(Icons.home_outlined, size: 17, color: muted),
+            const SizedBox(width: 8),
+            Text('StudyFlow', style: TextStyle(color: muted, fontSize: 12)),
+            const SizedBox(width: 12),
+            Icon(Icons.chevron_right, size: 17, color: muted),
+            const SizedBox(width: 12),
+            Text(
+              title,
+              style: TextStyle(
+                color: foreground,
+                fontWeight: FontWeight.w800,
+                fontSize: 12,
+              ),
+            ),
+          ],
+          const Spacer(),
+          _ToolbarIcon(
+            icon: isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
+            tooltip: 'Spremeni temo',
+            onTap: toggleTheme,
+          ),
+          const SizedBox(width: 9),
+          _ToolbarIcon(
+            icon: Icons.notifications_none_rounded,
+            tooltip: 'Obvestila (demo)',
+            onTap: () => ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Obvestila še niso povezana.')),
+            ),
+          ),
+          const SizedBox(width: 10),
+          const CircleAvatar(
+            radius: 19,
+            backgroundColor: Color(0xFFE9DED1),
+            child: Text(
+              'S',
+              style: TextStyle(
+                color: StudyColors.cocoa,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
         ],
-        const Spacer(),
-        _ToolbarIcon(
-          icon: isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
-          tooltip: 'Spremeni temo', onTap: toggleTheme),
-        const SizedBox(width: 9),
-        _ToolbarIcon(icon: Icons.notifications_none_rounded,
-          tooltip: 'Obvestila (demo)', onTap: () => ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('Obvestila še niso povezana.')))),
-        const SizedBox(width: 10),
-        const CircleAvatar(radius: 19, backgroundColor: Color(0xFFE9DED1),
-          child: Text('S', style: TextStyle(color: StudyColors.cocoa,
-            fontWeight: FontWeight.w800))),
-      ]),
+      ),
     );
   }
 }
@@ -242,14 +388,22 @@ class _ToolbarIcon extends StatelessWidget {
   final IconData icon;
   final String tooltip;
   final VoidCallback onTap;
-  const _ToolbarIcon({required this.icon, required this.tooltip, required this.onTap});
+  const _ToolbarIcon({
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) => Material(
     color: Theme.of(context).colorScheme.surface,
     borderRadius: BorderRadius.circular(13),
-    child: IconButton(onPressed: onTap, tooltip: tooltip,
-      icon: Icon(icon, size: 20), color: Theme.of(context).colorScheme.onSurface),
+    child: IconButton(
+      onPressed: onTap,
+      tooltip: tooltip,
+      icon: Icon(icon, size: 20),
+      color: Theme.of(context).colorScheme.onSurface,
+    ),
   );
 }
 
@@ -257,19 +411,34 @@ class _ComingSoon extends StatelessWidget {
   final String title;
   final IconData icon;
   final VoidCallback onBack;
-  const _ComingSoon({required this.title, required this.icon, required this.onBack});
+  const _ComingSoon({
+    required this.title,
+    required this.icon,
+    required this.onBack,
+  });
 
   @override
   Widget build(BuildContext context) => Center(
-    child: Padding(padding: const EdgeInsets.all(24),
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Icon(icon, size: 46, color: Theme.of(context).colorScheme.primary),
-        const SizedBox(height: 13),
-        Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 25)),
-        const SizedBox(height: 8),
-        const Text('Ta zaslon bomo dodali v naslednji fazi projekta.'),
-        const SizedBox(height: 20),
-        FilledButton(onPressed: onBack, child: const Text('Nazaj na pregled')),
-      ])),
+    child: Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 46, color: Theme.of(context).colorScheme.primary),
+          const SizedBox(height: 13),
+          Text(
+            title,
+            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 25),
+          ),
+          const SizedBox(height: 8),
+          const Text('Ta zaslon bomo dodali v naslednji fazi projekta.'),
+          const SizedBox(height: 20),
+          FilledButton(
+            onPressed: onBack,
+            child: const Text('Nazaj na pregled'),
+          ),
+        ],
+      ),
+    ),
   );
 }

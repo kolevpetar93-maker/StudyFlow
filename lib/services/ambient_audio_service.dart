@@ -4,20 +4,20 @@ enum AmbientSound { nature, rain, piano, lofi }
 
 extension AmbientSoundLabel on AmbientSound {
   String get label => switch (this) {
-        AmbientSound.nature => 'Narava',
-        AmbientSound.rain => 'Dež',
-        AmbientSound.piano => 'Klavir / Mozart',
-        AmbientSound.lofi => 'Lo-fi',
-      };
+    AmbientSound.nature => 'Narava',
+    AmbientSound.rain => 'Dež',
+    AmbientSound.piano => 'Klavir / Mozart',
+    AmbientSound.lofi => 'Lo-fi',
+  };
 
   // Piano is OGG to allow replacing it with a public-domain Mozart OGG
   // recording without editing the Dart code.
   String get assetName => switch (this) {
-        AmbientSound.nature => 'audio/nature.mp3',
-        AmbientSound.rain => 'audio/rain.mp3',
-        AmbientSound.piano => 'audio/piano.ogg',
-        AmbientSound.lofi => 'audio/lofi.mp3',
-      };
+    AmbientSound.nature => 'audio/nature.mp3',
+    AmbientSound.rain => 'audio/rain.mp3',
+    AmbientSound.piano => 'audio/piano.ogg',
+    AmbientSound.lofi => 'audio/lofi.mp3',
+  };
 }
 
 class AmbientAudioService {

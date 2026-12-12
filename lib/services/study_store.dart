@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+
 import '../models/study_session.dart';
 
 /// Temporary shared in-memory state; later replace with Firestore.
@@ -14,8 +15,10 @@ class StudyStore extends ChangeNotifier {
   int get todayMinutes => _sessions
       .where((s) => _sameDay(s.completedAt, DateTime.now()))
       .fold(0, (sum, s) => sum + s.focusMinutes);
-  int get todaySessions => _sessions.where((s) => _sameDay(s.completedAt, DateTime.now())).length;
-  int get plannedMinutes => tasks.where((t) => !t.done).fold(0, (sum, t) => sum + t.minutes);
+  int get todaySessions =>
+      _sessions.where((s) => _sameDay(s.completedAt, DateTime.now())).length;
+  int get plannedMinutes =>
+      tasks.where((t) => !t.done).fold(0, (sum, t) => sum + t.minutes);
   int get doneTasks => tasks.where((t) => t.done).length;
 
   static bool _sameDay(DateTime a, DateTime b) =>
