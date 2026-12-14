@@ -1,0 +1,18 @@
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:studyflow/main.dart';
+import 'package:studyflow/models/study_stats.dart';
+import 'package:studyflow/providers/data_providers.dart';
+
+/// Aplikacija za widget teste: podatke iz baze zamenjamo s fiksnimi
+/// vrednostmi, ker prava SQLite baza ne deluje v lažnem času widget testov.
+Widget testApp({
+  StudyStats stats = StudyStats.empty,
+  List<OpenTask> tasks = const [],
+}) => ProviderScope(
+  overrides: [
+    studyStatsProvider.overrideWith((ref) async => stats),
+    openTasksProvider.overrideWith((ref) async => tasks),
+  ],
+  child: const StudyFlowApp(),
+);

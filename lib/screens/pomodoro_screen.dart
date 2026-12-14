@@ -2,21 +2,21 @@ import 'dart:async';
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../models/study_session.dart';
+import '../providers/data_providers.dart';
 import '../services/ambient_audio_service.dart';
+import '../services/database/data_exception.dart';
 import '../services/movement_service.dart';
-import '../services/study_store.dart';
 import '../widgets/study_style.dart';
 
-class PomodoroScreen extends StatefulWidget {
-  final StudyStore store;
-  const PomodoroScreen({super.key, required this.store});
+class PomodoroScreen extends ConsumerStatefulWidget {
+  const PomodoroScreen({super.key});
   @override
-  State<PomodoroScreen> createState() => _PomodoroScreenState();
+  ConsumerState<PomodoroScreen> createState() => _PomodoroScreenState();
 }
 
-class _PomodoroScreenState extends State<PomodoroScreen>
+class _PomodoroScreenState extends ConsumerState<PomodoroScreen>
     with WidgetsBindingObserver, SingleTickerProviderStateMixin {
   final AmbientAudioService _audio = AmbientAudioService();
   final MovementService _motion = MovementService();
@@ -301,16 +301,7 @@ class _PomodoroScreenState extends State<PomodoroScreen>
     final moves = _movements;
     _stop();
     _resetCheckInHistory();
-    if (completedFocus) {
-      widget.store.completeSession(
-        StudySession(
-          subject: _subject.trim().isEmpty ? 'Splošno učenje' : _subject.trim(),
-          completedAt: DateTime.now(),
-          focusMinutes: _focusMinutes,
-          movementCount: moves,
-        ),
-      );
-    }
+    if (completedFocus) unawaited(_saveSession(_focusMinutes));
     setState(() {
       _break = completedFocus;
       if (!completedFocus) _cycle = _cycle == 4 ? 1 : _cycle + 1;
@@ -344,6 +335,26 @@ class _PomodoroScreenState extends State<PomodoroScreen>
         ],
       ),
     );
+  }
+
+  /// Shrani zaključeno fokusno sejo v bazo in osveži statistiko.
+  Future<void> _saveSession(int minutes) async {
+    final now = ref.read(clockProvider)();
+    try {
+      await ref
+          .read(sessionRepositoryProvider)
+          .recordCompleted(
+            userId: ref.read(currentUserIdProvider),
+            start: now.subtract(Duration(minutes: minutes)),
+            activeMinutes: minutes,
+          );
+      ref.invalidate(studyStatsProvider);
+    } on DataException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Seje ni bilo mogoče shraniti. ${e.message}')),
+      );
+    }
   }
 
   void _reset() {
@@ -1037,41 +1048,44 @@ class _PomodoroScreenState extends State<PomodoroScreen>
           const SizedBox(height: 21),
           Divider(color: border),
           const SizedBox(height: 19),
-          AnimatedBuilder(
-            animation: widget.store,
-            builder: (context, child) => Column(
-              children: [
-                Row(
-                  children: [
-                    Text(
-                      'Danes opravljeno',
-                      style: TextStyle(color: muted, fontSize: 12),
-                    ),
-                    const Spacer(),
-                    Text(
-                      '${widget.store.todayMinutes ~/ 60} h ${widget.store.todayMinutes % 60} min',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w800,
-                        color: cs.onSurface,
-                        fontSize: 13,
+          Consumer(
+            builder: (context, ref, child) {
+              final todayMinutes =
+                  ref.watch(studyStatsProvider).value?.todayMinutes ?? 0;
+              return Column(
+                children: [
+                  Row(
+                    children: [
+                      Text(
+                        'Danes opravljeno',
+                        style: TextStyle(color: muted, fontSize: 12),
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 13),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(99),
-                  child: LinearProgressIndicator(
-                    minHeight: 8,
-                    value: (widget.store.todayMinutes / 150).clamp(0.0, 1.0),
-                    color: StudyColors.sage,
-                    backgroundColor: dark
-                        ? const Color(0xFF4E453D)
-                        : const Color(0xFFECE8E2),
+                      const Spacer(),
+                      Text(
+                        '${todayMinutes ~/ 60} h ${todayMinutes % 60} min',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          color: cs.onSurface,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-              ],
-            ),
+                  const SizedBox(height: 13),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(99),
+                    child: LinearProgressIndicator(
+                      minHeight: 8,
+                      value: (todayMinutes / 150).clamp(0.0, 1.0),
+                      color: StudyColors.sage,
+                      backgroundColor: dark
+                          ? const Color(0xFF4E453D)
+                          : const Color(0xFFECE8E2),
+                    ),
+                  ),
+                ],
+              );
+            },
           ),
           const SizedBox(height: 22),
           Row(
