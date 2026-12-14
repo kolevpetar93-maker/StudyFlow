@@ -85,6 +85,15 @@ Workflow [StudyFlow CI](.github/workflows/ci.yml) izvede ista preverjanja ob `pu
 
 Repozitorij, organizacija ter dostop članov ekipe in asistenta so že urejeni. GitHub Issues, prioritete in konkretno razdelitev odgovornosti bomo skupaj določili pozneje. Predvideno zaporedje razvoja je opisano v Word dokumentaciji.
 
+## Izvor ambientalnih zvokov
+
+Pomodoro vključuje štiri zvočne podlage (`rain.mp3`, `nature.mp3`,
+`lofi.mp3`, `piano.ogg`). Vsi štirje posnetki so bili programsko
+sintetizirani posebej za projekt StudyFlow, brez zunanjih posnetkov,
+samplov ali preuzetih melodij. Skripta za reproduciranje:
+`tools/generate_ambient_audio.py`. Podrobnosti o izvoru, avtorstvu in
+pravicah uporabe: [`docs/AUDIO_SOURCES.md`](docs/AUDIO_SOURCES.md).
+
 **Ekipa:** Nađa Tomović, Ljupka Koteska, Petar Kolev
 
 **Predmet:** Razvoj vseprisotnih informacijskih rešitev (RVIR), 2026/2027

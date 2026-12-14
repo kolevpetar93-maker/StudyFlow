@@ -23,7 +23,7 @@ class _PomodoroScreenState extends State<PomodoroScreen>
   Timer? _ticker;
   DateTime? _endTime;
   String _mode = '25/5';
-  String _subject = 'Podatkovne baze';
+  String _subject = '';
   int _focusMinutes = 25, _breakMinutes = 5;
   int _remaining = 25 * 60, _cycle = 1, _movements = 0;
   bool _running = false, _break = false, _trackMovement = true;
@@ -304,7 +304,7 @@ class _PomodoroScreenState extends State<PomodoroScreen>
     if (completedFocus) {
       widget.store.completeSession(
         StudySession(
-          subject: _subject,
+          subject: _subject.trim().isEmpty ? 'Splošno učenje' : _subject.trim(),
           completedAt: DateTime.now(),
           focusMinutes: _focusMinutes,
           movementCount: moves,
@@ -426,7 +426,7 @@ class _PomodoroScreenState extends State<PomodoroScreen>
   }
 
   bool _soundPanelVisible = false;
-  double _volume = .45;
+  double _volume = AmbientAudioService.defaultVolume;
 
   Future<void> _toggleSound() async {
     try {
@@ -623,7 +623,9 @@ class _PomodoroScreenState extends State<PomodoroScreen>
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            _subject,
+                            _subject.trim().isEmpty
+                                ? 'Splošno učenje'
+                                : _subject.trim(),
                             style: TextStyle(
                               fontWeight: FontWeight.w800,
                               fontSize: 15,
@@ -1017,28 +1019,20 @@ class _PomodoroScreenState extends State<PomodoroScreen>
             ),
           ),
           const SizedBox(height: 9),
-          DropdownButtonFormField<String>(
+          TextFormField(
+            key: const ValueKey('focus-subject-input'),
             initialValue: _subject,
+            enabled: !_running,
+            maxLength: 60,
+            textCapitalization: TextCapitalization.sentences,
             decoration: const InputDecoration(
               isDense: true,
+              hintText: 'Npr. Matematika ali priprava na izpit',
+              helperText:
+                  'Predmet ali temo vnesi sama. Prazno = splošno učenje.',
               border: OutlineInputBorder(),
             ),
-            items: const [
-              DropdownMenuItem(
-                value: 'Podatkovne baze',
-                child: Text('Podatkovne baze'),
-              ),
-              DropdownMenuItem(value: 'Matematika', child: Text('Matematika')),
-              DropdownMenuItem(
-                value: 'Strojno učenje',
-                child: Text('Strojno učenje'),
-              ),
-            ],
-            onChanged: _running
-                ? null
-                : (value) {
-                    setState(() => _subject = value ?? _subject);
-                  },
+            onChanged: (value) => setState(() => _subject = value),
           ),
           const SizedBox(height: 21),
           Divider(color: border),

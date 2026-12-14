@@ -69,7 +69,8 @@ class DashboardScreen extends StatelessWidget {
                 'Majhni koraki, velike spremembe. Učenje naj teče v tvojem ritmu.',
                 style: TextStyle(fontSize: 14, color: muted),
               ),
-              const SizedBox(height: 27),
+              const SizedBox(height: 12),
+              const SizedBox(height: 22),
               _DashboardPanel(
                 color: panel,
                 padding: EdgeInsets.all(compact ? 23 : 35),
@@ -190,8 +191,8 @@ class DashboardScreen extends StatelessWidget {
                     Expanded(
                       child: _MetricCard(
                         title: 'Tvoj niz učenja',
-                        value: '7 dni',
-                        detail: 'Predogled',
+                        value: '${store.studyStreak} dni',
+                        detail: 'Zaključene fokusne seje',
                         background: dark ? const Color(0xFF364037) : sageBg,
                         icon: Icons.local_fire_department_outlined,
                       ),
@@ -199,11 +200,10 @@ class DashboardScreen extends StatelessWidget {
                     const SizedBox(width: 12),
                     Expanded(
                       child: _MetricCard(
-                        title: 'Tedenski cilj',
-                        value: '70 %',
-                        detail: 'Predogled',
+                        title: 'Ta teden opravljeno',
+                        value: _duration(store.weeklyMinutes),
+                        detail: 'Zaključene fokusne seje',
                         background: dark ? const Color(0xFF40362B) : honeyBg,
-                        progress: .7,
                       ),
                     ),
                   ],
@@ -224,8 +224,8 @@ class DashboardScreen extends StatelessWidget {
                     Expanded(
                       child: _MetricCard(
                         title: 'Tvoj niz učenja',
-                        value: '7 dni',
-                        detail: 'Predogled — Kar tako naprej!',
+                        value: '${store.studyStreak} dni',
+                        detail: 'Zaključene fokusne seje',
                         background: dark ? const Color(0xFF364037) : sageBg,
                         icon: Icons.local_fire_department_outlined,
                       ),
@@ -233,11 +233,10 @@ class DashboardScreen extends StatelessWidget {
                     const SizedBox(width: 17),
                     Expanded(
                       child: _MetricCard(
-                        title: 'Tedenski cilj',
-                        value: '70 %',
-                        detail: 'Predogled',
+                        title: 'Ta teden opravljeno',
+                        value: _duration(store.weeklyMinutes),
+                        detail: 'Zaključene fokusne seje',
                         background: dark ? const Color(0xFF40362B) : honeyBg,
-                        progress: .7,
                       ),
                     ),
                   ],
@@ -315,14 +314,12 @@ class _MetricCard extends StatelessWidget {
   final String title, value, detail;
   final Color background;
   final IconData? icon;
-  final double? progress;
   const _MetricCard({
     required this.title,
     required this.value,
     required this.detail,
     required this.background,
     this.icon,
-    this.progress,
   });
 
   @override
@@ -359,23 +356,7 @@ class _MetricCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 8),
-          if (progress != null)
-            ClipRRect(
-              borderRadius: BorderRadius.circular(99),
-              child: LinearProgressIndicator(
-                value: progress,
-                minHeight: 7,
-                backgroundColor: const Color(0xFFE7E3DE),
-                valueColor: const AlwaysStoppedAnimation<Color>(
-                  StudyColors.sage,
-                ),
-              ),
-            ),
-          if (progress == null)
-            Text(detail, style: TextStyle(fontSize: 12, color: muted)),
-          if (progress != null) const SizedBox(height: 8),
-          if (progress != null)
-            Text(detail, style: TextStyle(fontSize: 11, color: muted)),
+          Text(detail, style: TextStyle(fontSize: 12, color: muted)),
         ],
       ),
     );
@@ -394,11 +375,6 @@ class _TodayTasks extends StatelessWidget {
         ? const Color(0xFFBDB2A7)
         : StudyColors.muted;
     final dark = Theme.of(context).brightness == Brightness.dark;
-    const times = [
-      '15:00',
-      '16:00',
-      '18:00',
-    ]; // demo schedule until calendar integration
     const icons = [
       Icons.menu_book_outlined,
       Icons.functions,
@@ -430,6 +406,11 @@ class _TodayTasks extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
+          if (store.tasks.isEmpty)
+            Text(
+              'Še ni načrtovanih nalog. Načrtovalnik bomo dodali v naslednji fazi.',
+              style: TextStyle(color: muted, fontSize: 13, height: 1.5),
+            ),
           for (var i = 0; i < store.tasks.length; i++)
             Container(
               margin: const EdgeInsets.symmetric(vertical: 3),
@@ -505,7 +486,7 @@ class _TodayTasks extends StatelessWidget {
                         vertical: 7,
                       ),
                       child: Text(
-                        times[i % times.length],
+                        '${store.tasks[i].minutes} min',
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
@@ -559,26 +540,14 @@ class _SuggestionPanel extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 22),
-            Text.rich(
-              TextSpan(
-                children: [
-                  const TextSpan(
-                    text: 'Pri zadnjem kvizu si dobro obvladal/a ',
-                  ),
-                  TextSpan(
-                    text: 'INNER JOIN',
-                    style: TextStyle(fontWeight: FontWeight.w800, color: ink),
-                  ),
-                  const TextSpan(
-                    text: '. Predlagamo kratko ponavljanje LEFT JOIN.',
-                  ),
-                ],
-              ),
+            Text(
+              'Še ni rešenih kvizov. Priporočila na podlagi rezultatov '
+              'bodo na voljo po uvedbi kvizov.',
               style: TextStyle(color: muted, fontSize: 14, height: 1.7),
             ),
             const SizedBox(height: 14),
             Text(
-              'Predogled priporočila · AI povezava sledi',
+              'Priporočila še niso na voljo',
               style: TextStyle(fontSize: 11, color: muted),
             ),
           ],

@@ -47,26 +47,43 @@ class _StudyFlowAppState extends State<StudyFlowApp> {
     super.dispose();
   }
 
-  Widget _selectedBody() {
-    switch (_selected) {
-      case 0:
-        return DashboardScreen(
-          store: _store,
-          openPomodoro: () => setState(() => _selected = 3),
-          openPlan: () => setState(() => _selected = 1),
-          isDark: _dark,
-          toggleTheme: () => setState(() => _dark = !_dark),
-        );
-      case 3:
-        return PomodoroScreen(store: _store);
-      default:
-        return _ComingSoon(
-          title: _labels[_selected],
-          icon: _icons[_selected],
-          onBack: () => setState(() => _selected = 0),
-        );
-    }
-  }
+  // IndexedStack ohrani State posameznih zavihkov tudi med navigacijo.
+  // Pomodoro zato ne izgubi aktivnega časovnika, zvoka ali senzorja premikov.
+  List<Widget> _tabBodies() => [
+    DashboardScreen(
+      store: _store,
+      openPomodoro: () => setState(() => _selected = 3),
+      openPlan: () => setState(() => _selected = 1),
+      isDark: _dark,
+      toggleTheme: () => setState(() => _dark = !_dark),
+    ),
+    _ComingSoon(
+      title: _labels[1],
+      icon: _icons[1],
+      onBack: () => setState(() => _selected = 0),
+    ),
+    _ComingSoon(
+      title: _labels[2],
+      icon: _icons[2],
+      onBack: () => setState(() => _selected = 0),
+    ),
+    PomodoroScreen(store: _store),
+    _ComingSoon(
+      title: _labels[4],
+      icon: _icons[4],
+      onBack: () => setState(() => _selected = 0),
+    ),
+    _ComingSoon(
+      title: _labels[5],
+      icon: _icons[5],
+      onBack: () => setState(() => _selected = 0),
+    ),
+    _ComingSoon(
+      title: _labels[6],
+      icon: _icons[6],
+      onBack: () => setState(() => _selected = 0),
+    ),
+  ];
 
   @override
   Widget build(BuildContext context) => MaterialApp(
@@ -79,45 +96,58 @@ class _StudyFlowAppState extends State<StudyFlowApp> {
       builder: (context, constraints) {
         final desktop = constraints.maxWidth >= 1050;
         return Scaffold(
-          body: desktop
-              ? Row(
-                  children: [
-                    _Sidebar(
-                      selected: _selected,
-                      onSelect: (i) => setState(() => _selected = i),
-                      labels: _labels,
-                      icons: _icons,
-                    ),
-                    Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(35, 22, 37, 0),
-                        child: Column(
-                          children: [
-                            _TopToolbar(
-                              title: _labels[_selected],
-                              isDark: _dark,
-                              toggleTheme: () => setState(() => _dark = !_dark),
-                              compact: false,
-                            ),
-                            const SizedBox(height: 14),
-                            Expanded(child: _selectedBody()),
-                          ],
+          body: SafeArea(
+            child: desktop
+                ? Row(
+                    children: [
+                      _Sidebar(
+                        selected: _selected,
+                        onSelect: (i) => setState(() => _selected = i),
+                        labels: _labels,
+                        icons: _icons,
+                      ),
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(35, 22, 37, 0),
+                          child: Column(
+                            children: [
+                              _TopToolbar(
+                                title: _labels[_selected],
+                                isDark: _dark,
+                                toggleTheme: () =>
+                                    setState(() => _dark = !_dark),
+                                compact: false,
+                              ),
+                              const SizedBox(height: 14),
+                              Expanded(
+                                child: IndexedStack(
+                                  index: _selected,
+                                  children: _tabBodies(),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
-                    ),
-                  ],
-                )
-              : Column(
-                  children: [
-                    _TopToolbar(
-                      title: _labels[_selected],
-                      isDark: _dark,
-                      toggleTheme: () => setState(() => _dark = !_dark),
-                      compact: true,
-                    ),
-                    Expanded(child: _selectedBody()),
-                  ],
-                ),
+                    ],
+                  )
+                : Column(
+                    children: [
+                      _TopToolbar(
+                        title: _labels[_selected],
+                        isDark: _dark,
+                        toggleTheme: () => setState(() => _dark = !_dark),
+                        compact: true,
+                      ),
+                      Expanded(
+                        child: IndexedStack(
+                          index: _selected,
+                          children: _tabBodies(),
+                        ),
+                      ),
+                    ],
+                  ),
+          ),
           bottomNavigationBar: desktop
               ? null
               : NavigationBar(
@@ -260,12 +290,9 @@ class _Sidebar extends StatelessWidget {
               const CircleAvatar(
                 radius: 21,
                 backgroundColor: Color(0xFFEADDCF),
-                child: Text(
-                  'SF',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w800,
-                    color: StudyColors.cocoa,
-                  ),
+                child: Icon(
+                  Icons.person_outline_rounded,
+                  color: StudyColors.cocoa,
                 ),
               ),
               const SizedBox(width: 11),
@@ -273,7 +300,7 @@ class _Sidebar extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Moj profil',
+                    'Gostujoči način',
                     style: TextStyle(
                       fontSize: 12,
                       color: Theme.of(context).colorScheme.onSurface,
@@ -281,7 +308,7 @@ class _Sidebar extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    'Študentski račun · demo',
+                    'Prijava še ni na voljo',
                     style: TextStyle(fontSize: 10.5, color: muted),
                   ),
                 ],
@@ -367,14 +394,14 @@ class _TopToolbar extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 10),
-          const CircleAvatar(
-            radius: 19,
-            backgroundColor: Color(0xFFE9DED1),
-            child: Text(
-              'S',
-              style: TextStyle(
+          const Tooltip(
+            message: 'Gostujoči način · prijava še ni na voljo',
+            child: CircleAvatar(
+              radius: 19,
+              backgroundColor: Color(0xFFE9DED1),
+              child: Icon(
+                Icons.person_outline_rounded,
                 color: StudyColors.cocoa,
-                fontWeight: FontWeight.w800,
               ),
             ),
           ),

@@ -6,7 +6,7 @@ extension AmbientSoundLabel on AmbientSound {
   String get label => switch (this) {
     AmbientSound.nature => 'Narava',
     AmbientSound.rain => 'Dež',
-    AmbientSound.piano => 'Klavir / Mozart',
+    AmbientSound.piano => 'Klavir',
     AmbientSound.lofi => 'Lo-fi',
   };
 
@@ -24,7 +24,8 @@ class AmbientAudioService {
   final AudioPlayer _player = AudioPlayer();
   AmbientSound selected = AmbientSound.rain;
   bool playing = false;
-  double _volume = 0.65;
+  static const double defaultVolume = 0.45;
+  double _volume = defaultVolume;
 
   Future<void> toggle() async {
     if (playing) {
