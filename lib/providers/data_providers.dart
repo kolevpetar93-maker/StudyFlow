@@ -1,0 +1,75 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:sqflite/sqflite.dart';
+
+import '../models/models.dart';
+import '../models/study_stats.dart';
+import '../services/database/app_database.dart';
+import '../services/database/session_repository.dart';
+import '../services/database/subject_repository.dart';
+import '../services/database/task_repository.dart';
+
+/// Odprta baza SQLite. Bazo odpremo v main() pred zagonom aplikacije in
+/// jo podamo z `databaseProvider.overrideWithValue(db)`; v testih podamo
+/// bazo v pomnilniku.
+final databaseProvider = Provider<Database>(
+  (ref) => throw UnimplementedError('Baza ni bila odprta v main().'),
+);
+
+/// Trenutni čas; v testih ga zamenjamo s fiksnim časom.
+final clockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
+
+/// Uporabnik, čigar podatke prikazujemo. Do prijave (#20) je to gost.
+final currentUserIdProvider = Provider<String>((ref) => guestUserId);
+
+final subjectRepositoryProvider = Provider<SubjectRepository>(
+  (ref) => SubjectRepository(
+    ref.watch(databaseProvider),
+    now: ref.watch(clockProvider),
+  ),
+);
+
+final taskRepositoryProvider = Provider<TaskRepository>(
+  (ref) => TaskRepository(
+    ref.watch(databaseProvider),
+    now: ref.watch(clockProvider),
+  ),
+);
+
+final sessionRepositoryProvider = Provider<SessionRepository>(
+  (ref) => SessionRepository(
+    ref.watch(databaseProvider),
+    now: ref.watch(clockProvider),
+  ),
+);
+
+/// Statistika iz opravljenih sej zadnjega leta (dovolj za učni niz).
+/// Po shranjeni seji pokličemo `ref.invalidate(studyStatsProvider)`.
+final studyStatsProvider = FutureProvider<StudyStats>((ref) async {
+  final now = ref.watch(clockProvider)();
+  final sessions = await ref
+      .watch(sessionRepositoryProvider)
+      .getCompleted(
+        ref.watch(currentUserIdProvider),
+        since: now.subtract(const Duration(days: 366)),
+      );
+  return StudyStats.fromSessions(sessions, now);
+});
+
+/// Nedokončana naloga skupaj z imenom predmeta za prikaz na seznamu.
+class OpenTask {
+  final Task task;
+  final String subjectName;
+  const OpenTask(this.task, this.subjectName);
+}
+
+/// Nedokončane naloge, urejene po roku in prioriteti.
+final openTasksProvider = FutureProvider<List<OpenTask>>((ref) async {
+  // Vse odvisnosti preberemo pred prvim await.
+  final userId = ref.watch(currentUserIdProvider);
+  final subjectRepo = ref.watch(subjectRepositoryProvider);
+  final taskRepo = ref.watch(taskRepositoryProvider);
+  final subjects = await subjectRepo.getSubjects(userId);
+  final names = {for (final s in subjects) s.id: s.name};
+  final tasks = await taskRepo.getOpenTasks(userId);
+  return [for (final t in tasks) OpenTask(t, names[t.subjectId] ?? '')];
+});

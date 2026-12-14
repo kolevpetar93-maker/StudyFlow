@@ -35,6 +35,20 @@ class SessionRepository {
     return rows.map(LearningSession.fromMap).toList();
   });
 
+  /// Opravljene seje uporabnika od [since] naprej (za statistiko).
+  Future<List<LearningSession>> getCompleted(
+    String userId, {
+    required DateTime since,
+  }) => guardDb(() async {
+    final rows = await _db.query(
+      'study_sessions',
+      where: 'user_id = ? AND deleted = 0 AND state = ? AND planned_start >= ?',
+      whereArgs: [userId, SessionState.completed.dbValue, encodeDate(since)],
+      orderBy: 'planned_start',
+    );
+    return rows.map(LearningSession.fromMap).toList();
+  });
+
   Future<List<LearningSession>> getForTask(String taskId) => guardDb(() async {
     final rows = await _db.query(
       'study_sessions',
