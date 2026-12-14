@@ -8,9 +8,11 @@ import 'model_utils.dart';
 /// shranjevati seje v bazo (#16), se lahko oba razreda združita.
 ///
 /// Odstopanje od ER diagrama: [taskId] je neobvezen, ker Pomodoro omogoča
-/// tudi »splošno učenje« brez izbrane naloge.
+/// tudi »splošno učenje« brez izbrane naloge. Zato ima seja tudi [userId]:
+/// seja brez naloge drugače ne bi bila povezana z nobenim uporabnikom.
 class LearningSession {
   final String id;
+  final String userId;
   final String? taskId;
   final DateTime plannedStart;
   final int plannedMinutes;
@@ -26,6 +28,7 @@ class LearningSession {
 
   LearningSession({
     required this.id,
+    required this.userId,
     this.taskId,
     required this.plannedStart,
     required this.plannedMinutes,
@@ -61,6 +64,7 @@ class LearningSession {
     bool? deleted,
   }) => LearningSession(
     id: id,
+    userId: userId,
     taskId: taskId,
     plannedStart: plannedStart ?? this.plannedStart,
     plannedMinutes: plannedMinutes ?? this.plannedMinutes,
@@ -73,6 +77,7 @@ class LearningSession {
 
   Map<String, Object?> toMap() => {
     'id': id,
+    'user_id': userId,
     'task_id': taskId,
     'planned_start': encodeDate(plannedStart),
     'planned_minutes': plannedMinutes,
@@ -85,6 +90,7 @@ class LearningSession {
 
   factory LearningSession.fromMap(Map<String, Object?> map) => LearningSession(
     id: requireField<String>(map, 'id'),
+    userId: requireField<String>(map, 'user_id'),
     taskId: map['task_id'] as String?,
     plannedStart: decodeDate(map['planned_start'], 'planned_start'),
     plannedMinutes: requireField<int>(map, 'planned_minutes'),
