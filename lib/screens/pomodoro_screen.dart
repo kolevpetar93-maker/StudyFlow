@@ -369,59 +369,16 @@ class _PomodoroScreenState extends ConsumerState<PomodoroScreen>
   }
 
   Future<void> _showCustomDuration() async {
-    final focusCtrl = TextEditingController(text: '$_focusMinutes');
-    final breakCtrl = TextEditingController(text: '$_breakMinutes');
+    // Dialog ima svoje kontrolerje besedila, ki jih sprosti šele, ko se
+    // dialog res odstrani (po animaciji zapiranja). Prej so se sprostili
+    // takoj po zaprtju in aplikacija se je sesula.
     final result = await showDialog<(int, int)>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Moj ritem'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: focusCtrl,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Učenje (min)'),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: breakCtrl,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Odmor (min)'),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Prekliči'),
-          ),
-          FilledButton(
-            onPressed: () {
-              final focus = int.tryParse(focusCtrl.text);
-              final rest = int.tryParse(breakCtrl.text);
-              if (focus == null ||
-                  rest == null ||
-                  focus < 1 ||
-                  focus > 180 ||
-                  rest < 1 ||
-                  rest > 60) {
-                ScaffoldMessenger.of(ctx).showSnackBar(
-                  const SnackBar(
-                    content: Text('Učenje 1–180 min, odmor 1–60 min.'),
-                  ),
-                );
-                return;
-              }
-              Navigator.pop(ctx, (focus, rest));
-            },
-            child: const Text('Shrani'),
-          ),
-        ],
+      builder: (ctx) => _CustomDurationDialog(
+        focusMinutes: _focusMinutes,
+        breakMinutes: _breakMinutes,
       ),
     );
-    focusCtrl.dispose();
-    breakCtrl.dispose();
     if (result == null || !mounted) return;
     _stop();
     _resetCheckInHistory();
@@ -1599,4 +1556,74 @@ class _GlassHourglassPainter extends CustomPainter {
       old.flowing != flowing ||
       old.dark != dark ||
       old.tick != tick;
+}
+
+/// Dialog »Moj ritem« za poljubno trajanje učenja in odmora.
+class _CustomDurationDialog extends StatefulWidget {
+  final int focusMinutes;
+  final int breakMinutes;
+  const _CustomDurationDialog({
+    required this.focusMinutes,
+    required this.breakMinutes,
+  });
+
+  @override
+  State<_CustomDurationDialog> createState() => _CustomDurationDialogState();
+}
+
+class _CustomDurationDialogState extends State<_CustomDurationDialog> {
+  late final _focusCtrl = TextEditingController(text: '${widget.focusMinutes}');
+  late final _breakCtrl = TextEditingController(text: '${widget.breakMinutes}');
+
+  @override
+  void dispose() {
+    _focusCtrl.dispose();
+    _breakCtrl.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    final focus = int.tryParse(_focusCtrl.text);
+    final rest = int.tryParse(_breakCtrl.text);
+    if (focus == null ||
+        rest == null ||
+        focus < 1 ||
+        focus > 180 ||
+        rest < 1 ||
+        rest > 60) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Učenje 1–180 min, odmor 1–60 min.')),
+      );
+      return;
+    }
+    Navigator.pop(context, (focus, rest));
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Moj ritem'),
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        TextField(
+          controller: _focusCtrl,
+          keyboardType: TextInputType.number,
+          decoration: const InputDecoration(labelText: 'Učenje (min)'),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _breakCtrl,
+          keyboardType: TextInputType.number,
+          decoration: const InputDecoration(labelText: 'Odmor (min)'),
+        ),
+      ],
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Prekliči'),
+      ),
+      FilledButton(onPressed: _save, child: const Text('Shrani')),
+    ],
+  );
 }
