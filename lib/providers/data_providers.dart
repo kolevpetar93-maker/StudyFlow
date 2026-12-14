@@ -73,3 +73,29 @@ final openTasksProvider = FutureProvider<List<OpenTask>>((ref) async {
   final tasks = await taskRepo.getOpenTasks(userId);
   return [for (final t in tasks) OpenTask(t, names[t.subjectId] ?? '')];
 });
+
+/// Predmeti trenutnega uporabnika (brez arhiviranih), urejeni po imenu.
+/// Po spremembi predmeta pokličemo `ref.invalidate(subjectsProvider)`.
+final subjectsProvider = FutureProvider<List<Subject>>((ref) async {
+  final userId = ref.watch(currentUserIdProvider);
+  final repo = ref.watch(subjectRepositoryProvider);
+  return repo.getSubjects(userId);
+});
+
+/// Število nalog po predmetih (ključ je id predmeta).
+final subjectTaskCountsProvider = FutureProvider<Map<String, int>>((ref) async {
+  final userId = ref.watch(currentUserIdProvider);
+  final repo = ref.watch(subjectRepositoryProvider);
+  return repo.taskCounts(userId);
+});
+
+/// Arhivirani predmeti, ki jih zaslon prikaže v ločenem razdelku.
+final archivedSubjectsProvider = FutureProvider<List<Subject>>((ref) async {
+  final userId = ref.watch(currentUserIdProvider);
+  final repo = ref.watch(subjectRepositoryProvider);
+  final all = await repo.getSubjects(userId, includeArchived: true);
+  return [
+    for (final s in all)
+      if (s.archived) s,
+  ];
+});

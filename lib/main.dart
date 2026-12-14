@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'providers/data_providers.dart';
 import 'screens/dashboard_screen.dart';
 import 'screens/pomodoro_screen.dart';
+import 'screens/subjects_screen.dart';
 import 'services/database/app_database.dart';
 import 'widgets/study_style.dart';
 
@@ -60,7 +61,7 @@ class _StudyFlowAppState extends State<StudyFlowApp> {
   static const _labels = [
     'Pregled',
     'Učni načrt',
-    'Gradivo',
+    'Predmeti',
     'Pomodoro',
     'Kviz znanja',
     'Napredek',
@@ -90,11 +91,7 @@ class _StudyFlowAppState extends State<StudyFlowApp> {
       icon: _icons[1],
       onBack: () => setState(() => _selected = 0),
     ),
-    _ComingSoon(
-      title: _labels[2],
-      icon: _icons[2],
-      onBack: () => setState(() => _selected = 0),
-    ),
+    const SubjectsScreen(),
     const PomodoroScreen(),
     _ComingSoon(
       title: _labels[4],
@@ -195,7 +192,7 @@ class _StudyFlowAppState extends State<StudyFlowApp> {
                     ),
                     NavigationDestination(
                       icon: Icon(Icons.book_outlined),
-                      label: 'Gradivo',
+                      label: 'Predmeti',
                     ),
                     NavigationDestination(
                       icon: Icon(Icons.hourglass_bottom_outlined),
