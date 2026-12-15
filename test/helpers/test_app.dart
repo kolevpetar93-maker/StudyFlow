@@ -4,6 +4,7 @@ import 'package:studyflow/main.dart';
 import 'package:studyflow/models/study_stats.dart';
 import 'package:studyflow/providers/data_providers.dart';
 
+import 'fake_auth_service.dart';
 import 'fake_subject_repository.dart';
 
 /// Aplikacija za widget teste: podatke iz baze zamenjamo s fiksnimi
@@ -13,6 +14,7 @@ Widget testApp({
   StudyStats stats = StudyStats.empty,
   List<OpenTask> tasks = const [],
   FakeSubjectRepository? subjects,
+  FakeAuthService? auth,
 }) => ProviderScope(
   overrides: [
     studyStatsProvider.overrideWith((ref) async => stats),
@@ -20,6 +22,10 @@ Widget testApp({
     subjectRepositoryProvider.overrideWithValue(
       subjects ?? FakeSubjectRepository(),
     ),
+    if (auth != null) ...[
+      firebaseReadyProvider.overrideWithValue(true),
+      authServiceProvider.overrideWithValue(auth),
+    ],
   ],
   child: const StudyFlowApp(),
 );
