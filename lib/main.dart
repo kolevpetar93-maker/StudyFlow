@@ -7,6 +7,7 @@ import 'providers/data_providers.dart';
 import 'firebase_options.dart';
 import 'screens/dashboard_screen.dart';
 import 'screens/calendar_screen.dart';
+import 'screens/profile_screen.dart';
 import 'screens/pomodoro_screen.dart';
 import 'screens/subjects_screen.dart';
 import 'services/database/app_database.dart';
@@ -145,11 +146,7 @@ class _StudyFlowAppState extends State<StudyFlowApp> {
       icon: _icons[5],
       onBack: () => setState(() => _selected = 0),
     ),
-    _ComingSoon(
-      title: _labels[6],
-      icon: _icons[6],
-      onBack: () => setState(() => _selected = 0),
-    ),
+    const ProfileScreen(),
   ];
 
   @override
@@ -436,10 +433,15 @@ class _TopToolbar extends StatelessWidget {
           ),
           const SizedBox(width: 9),
           _ToolbarIcon(
-            icon: Icons.notifications_none_rounded,
-            tooltip: 'Obvestila (demo)',
-            onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Obvestila še niso povezana.')),
+            icon: Icons.settings_outlined,
+            tooltip: 'Nastavitve',
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => Scaffold(
+                  appBar: AppBar(),
+                  body: const SafeArea(child: ProfileScreen()),
+                ),
+              ),
             ),
           ),
           const SizedBox(width: 10),
