@@ -1,26 +1,48 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'providers/data_providers.dart';
+import 'firebase_options.dart';
 import 'screens/dashboard_screen.dart';
 import 'screens/pomodoro_screen.dart';
 import 'screens/subjects_screen.dart';
 import 'services/database/app_database.dart';
+import 'widgets/account_button.dart';
 import 'widgets/study_style.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  final firebaseReady = await _initFirebase();
   try {
     // Bazo odpremo pred zagonom, da jo imajo vsi zasloni takoj na voljo.
     final db = await AppDatabase.open();
     runApp(
       ProviderScope(
-        overrides: [databaseProvider.overrideWithValue(db)],
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          firebaseReadyProvider.overrideWithValue(firebaseReady),
+        ],
         child: const StudyFlowApp(),
       ),
     );
   } catch (error) {
     runApp(_DatabaseErrorApp(error: error));
+  }
+}
+
+/// Poveže aplikacijo s projektom Firebase. Aplikacija deluje tudi brez
+/// povezave (podatki so v SQLite), zato napaka tu ne ustavi zagona;
+/// nedosegljiva je le prijava.
+Future<bool> _initFirebase() async {
+  try {
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
+    return true;
+  } catch (error) {
+    debugPrint('Firebase ni na voljo: $error');
+    return false;
   }
 }
 
@@ -310,36 +332,7 @@ class _Sidebar extends StatelessWidget {
           const Spacer(),
           Divider(color: Theme.of(context).dividerColor.withValues(alpha: .35)),
           const SizedBox(height: 16),
-          Row(
-            children: [
-              const CircleAvatar(
-                radius: 21,
-                backgroundColor: Color(0xFFEADDCF),
-                child: Icon(
-                  Icons.person_outline_rounded,
-                  color: StudyColors.cocoa,
-                ),
-              ),
-              const SizedBox(width: 11),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Gostujoči način',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: Theme.of(context).colorScheme.onSurface,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  Text(
-                    'Prijava še ni na voljo',
-                    style: TextStyle(fontSize: 10.5, color: muted),
-                  ),
-                ],
-              ),
-            ],
-          ),
+          AccountSummary(muted: muted),
         ],
       ),
     );
@@ -419,17 +412,7 @@ class _TopToolbar extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 10),
-          const Tooltip(
-            message: 'Gostujoči način · prijava še ni na voljo',
-            child: CircleAvatar(
-              radius: 19,
-              backgroundColor: Color(0xFFE9DED1),
-              child: Icon(
-                Icons.person_outline_rounded,
-                color: StudyColors.cocoa,
-              ),
-            ),
-          ),
+          const AccountButton(),
         ],
       ),
     );

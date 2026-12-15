@@ -3,6 +3,7 @@ import 'package:sqflite/sqflite.dart';
 
 import '../models/models.dart';
 import '../models/study_stats.dart';
+import '../services/auth_service.dart';
 import '../services/database/app_database.dart';
 import '../services/database/session_repository.dart';
 import '../services/database/subject_repository.dart';
@@ -16,6 +17,22 @@ final databaseProvider = Provider<Database>(
 );
 
 /// Trenutni čas; v testih ga zamenjamo s fiksnim časom.
+/// Ali se je aplikacija ob zagonu povezala s projektom Firebase.
+/// Brez povezave aplikacija deluje lokalno, prijava pa ni na voljo.
+final firebaseReadyProvider = Provider<bool>((ref) => false);
+
+/// Prijava z Firebase, oziroma nadomestek, če Firebase ni dosegljiv.
+final authServiceProvider = Provider<AuthService>(
+  (ref) => ref.watch(firebaseReadyProvider)
+      ? FirebaseAuthService()
+      : const UnavailableAuthService(),
+);
+
+/// Trenutno prijavljeni uporabnik ali null v gostujočem načinu.
+final authStateProvider = StreamProvider<AuthUser?>(
+  (ref) => ref.watch(authServiceProvider).authStateChanges(),
+);
+
 final clockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
 
 /// Uporabnik, čigar podatke prikazujemo. Do prijave (#20) je to gost.
