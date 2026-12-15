@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../providers/data_providers.dart';
+import '../providers/calendar_provider.dart';
+
 import '../services/ambient_audio_service.dart';
 import '../services/database/data_exception.dart';
 import '../services/movement_service.dart';
@@ -13,17 +15,32 @@ import '../widgets/study_style.dart';
 class PomodoroScreen extends ConsumerStatefulWidget {
   const PomodoroScreen({super.key});
   @override
-  ConsumerState<PomodoroScreen> createState() => _PomodoroScreenState();
+  ConsumerState<PomodoroScreen> createState() => PomodoroScreenState();
 }
 
-class _PomodoroScreenState extends ConsumerState<PomodoroScreen>
+class PomodoroScreenState extends ConsumerState<PomodoroScreen>
     with WidgetsBindingObserver, SingleTickerProviderStateMixin {
   final AmbientAudioService _audio = AmbientAudioService();
   final MovementService _motion = MovementService();
   Timer? _ticker;
   DateTime? _endTime;
+
+  bool _started = false;
+
   String _mode = '25/5';
   String _subject = '';
+  String? _selectedPlan;
+  bool selectPlan(CalendarEntry plan) {
+    if (_started || _running || _checkInOpen) return false;
+    setState(() {
+      _subject = plan.title;
+      _selectedPlan = plan.session.id;
+      _break = false;
+      _remaining = _focusMinutes * 60;
+    });
+    return true;
+  }
+
   int _focusMinutes = 25, _breakMinutes = 5;
   int _remaining = 25 * 60, _cycle = 1, _movements = 0;
   bool _running = false, _break = false, _trackMovement = true;
@@ -253,6 +270,7 @@ class _PomodoroScreenState extends ConsumerState<PomodoroScreen>
     _stop();
     _resetCheckInHistory();
     setState(() {
+      _started = false;
       _mode = mode;
       _break = false;
       _cycle = 1;
@@ -276,6 +294,7 @@ class _PomodoroScreenState extends ConsumerState<PomodoroScreen>
       setState(() => _remaining = left.clamp(0, 10800).toInt());
       return;
     }
+    _started = true;
     _running = true;
     _grain.repeat();
     _endTime = DateTime.now().add(Duration(seconds: _remaining));
@@ -301,8 +320,12 @@ class _PomodoroScreenState extends ConsumerState<PomodoroScreen>
     final moves = _movements;
     _stop();
     _resetCheckInHistory();
-    if (completedFocus) unawaited(_saveSession(_focusMinutes));
+    if (completedFocus) {
+      unawaited(_saveSession(_focusMinutes, _selectedPlan));
+      _selectedPlan = null;
+    }
     setState(() {
+      _started = false;
       _break = completedFocus;
       if (!completedFocus) _cycle = _cycle == 4 ? 1 : _cycle + 1;
       _remaining = (_break ? _breakMinutes : _focusMinutes) * 60;
@@ -338,16 +361,29 @@ class _PomodoroScreenState extends ConsumerState<PomodoroScreen>
   }
 
   /// Shrani zaključeno fokusno sejo v bazo in osveži statistiko.
-  Future<void> _saveSession(int minutes) async {
+  Future<void> _saveSession(int minutes, String? plan) async {
     final now = ref.read(clockProvider)();
     try {
-      await ref
-          .read(sessionRepositoryProvider)
-          .recordCompleted(
-            userId: ref.read(currentUserIdProvider),
-            start: now.subtract(Duration(minutes: minutes)),
-            activeMinutes: minutes,
-          );
+      if (plan != null) {
+        await ref
+            .read(calendarStoreProvider)
+            .finish(
+              ref.read(currentUserIdProvider),
+              plan,
+              activeMinutes: minutes,
+            );
+      } else {
+        await ref
+            .read(sessionRepositoryProvider)
+            .recordCompleted(
+              userId: ref.read(currentUserIdProvider),
+              start: now.subtract(Duration(minutes: minutes)),
+              activeMinutes: minutes,
+            );
+      }
+      if (!mounted) return;
+      ref.invalidate(weekProvider);
+      ref.invalidate(openTasksProvider);
       ref.invalidate(studyStatsProvider);
     } on DataException catch (e) {
       if (!mounted) return;
@@ -358,7 +394,9 @@ class _PomodoroScreenState extends ConsumerState<PomodoroScreen>
   }
 
   void _reset() {
+    _selectedPlan = null;
     _stop();
+    _started = false;
     _resetCheckInHistory();
     setState(() {
       _break = false;
@@ -383,6 +421,7 @@ class _PomodoroScreenState extends ConsumerState<PomodoroScreen>
     _stop();
     _resetCheckInHistory();
     setState(() {
+      _started = false;
       _mode = 'custom';
       _focusMinutes = result.$1;
       _breakMinutes = result.$2;
@@ -988,7 +1027,9 @@ class _PomodoroScreenState extends ConsumerState<PomodoroScreen>
           ),
           const SizedBox(height: 9),
           TextFormField(
-            key: const ValueKey('focus-subject-input'),
+            key: _selectedPlan == null
+                ? const ValueKey('focus-subject-input')
+                : ValueKey(_selectedPlan),
             initialValue: _subject,
             enabled: !_running,
             maxLength: 60,
@@ -1000,7 +1041,10 @@ class _PomodoroScreenState extends ConsumerState<PomodoroScreen>
                   'Predmet ali temo vnesi sama. Prazno = splošno učenje.',
               border: OutlineInputBorder(),
             ),
-            onChanged: (value) => setState(() => _subject = value),
+            onChanged: (value) => setState(() {
+              _subject = value;
+              _selectedPlan = null;
+            }),
           ),
           const SizedBox(height: 21),
           Divider(color: border),
@@ -1013,11 +1057,13 @@ class _PomodoroScreenState extends ConsumerState<PomodoroScreen>
                 children: [
                   Row(
                     children: [
-                      Text(
-                        'Danes opravljeno',
-                        style: TextStyle(color: muted, fontSize: 12),
+                      Expanded(
+                        child: Text(
+                          'Danes opravljeno',
+                          style: TextStyle(color: muted, fontSize: 12),
+                        ),
                       ),
-                      const Spacer(),
+                      const SizedBox(width: 8),
                       Text(
                         '${todayMinutes ~/ 60} h ${todayMinutes % 60} min',
                         style: TextStyle(
