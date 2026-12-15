@@ -151,7 +151,7 @@ void main() {
       );
       final rows = await SessionRepository(db)
           .getCompleted(guestUserId, since: monday);
-      expect(StudyStats.fromSessions(rows, day).totalMinutes, 19);
+      expect(StudyStats.fromSessions(rows, day).todayMinutes, 19);
       expect(rows.single.plannedMinutes, 30);
       expect(await TaskRepository(db).getOpenTasks(guestUserId), isEmpty);
       expect((await store.week(guestUserId, monday)).single.done, isTrue);
