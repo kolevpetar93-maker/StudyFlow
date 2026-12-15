@@ -34,7 +34,7 @@ Mobilni prikaz, poslovna logika in podatkovni repozitoriji so ločeni. Lokalni n
 
 [Projektna dokumentacija v Wordu](Dokumentacija/StudyFlow_Podrobna_dokumentacija.docx) opisuje funkcionalnosti, mobilne zaslone, podatkovni model in arhitekturo.
 
-Projekt ima prazno Flutter/Dart osnovo. Ob zagonu se prikaže prazen zaslon. Funkcionalnosti, navigacija, podatkovna baza in zunanje storitve še niso implementirane. Navedene funkcionalnosti in tehnologije opisujejo načrtovano rešitev.
+[Podatkovna baza](Dokumentacija/podatkovna_baza.md) opisuje izvedeno shemo SQLite, razlike od ER diagrama, migracije, sinhronizacijo s Cloud Firestore in varnostna pravila.
 
 ### Začetna struktura
 
