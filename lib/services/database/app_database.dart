@@ -2,7 +2,7 @@ import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
 /// Uporabnik, ki uporablja aplikacijo brez prijave (gostujoči način).
-/// Po prijavi (#20) se podatki zapisujejo pod Firebase uid.
+/// Po prijavi se podatki zapisujejo pod Firebase uid (#22).
 const guestUserId = 'guest';
 
 /// Odpre lokalno bazo SQLite in ustvari tabele po ER diagramu.
@@ -11,7 +11,7 @@ const guestUserId = 'guest';
 /// sinhronizacijo v #21), povečamo različico in dodamo korak v [_upgrade],
 /// da obstoječi uporabniki ne izgubijo podatkov.
 class AppDatabase {
-  static const version = 1;
+  static const version = 2;
   static const fileName = 'studyflow.db';
 
   /// Odpre bazo na napravi. [factory] in [path] zamenjamo v testih
@@ -36,6 +36,12 @@ class AppDatabase {
     for (final statement in schemaV1) {
       batch.execute(statement);
     }
+    // Nova baza dobi tudi vse kasnejše spremembe sheme.
+    for (var v = 2; v <= version; v++) {
+      for (final statement in migrations[v]!) {
+        batch.execute(statement);
+      }
+    }
     batch.insert('users', {
       'id': guestUserId,
       'email': null,
@@ -45,10 +51,27 @@ class AppDatabase {
     await batch.commit(noResult: true);
   }
 
+  /// Obstoječa baza na napravi izvede le korake, ki jih še nima, zato
+  /// uporabnik ob posodobitvi aplikacije ne izgubi podatkov.
   static Future<void> _upgrade(Database db, int from, int to) async {
-    // Še ni novejših različic. Primer za prihodnost:
-    // if (from < 2) await db.execute('ALTER TABLE ... ADD COLUMN ...');
+    final batch = db.batch();
+    for (var v = from + 1; v <= to; v++) {
+      for (final statement in migrations[v]!) {
+        batch.execute(statement);
+      }
+    }
+    await batch.commit(noResult: true);
   }
+
+  /// Spremembe sheme po različicah (ključ je nova različica).
+  static const migrations = <int, List<String>>{
+    // #22: ali se je uporabnik ob prvi prijavi na tej napravi že odločil,
+    // ali prevzame podatke gosta. Vprašamo ga le enkrat.
+    2: [
+      'ALTER TABLE users ADD COLUMN guest_data_decided INTEGER NOT NULL '
+          'DEFAULT 0 CHECK (guest_data_decided IN (0, 1))',
+    ],
+  };
 
   /// Tabele različice 1. Imena stolpcev se ujemajo s toMap() v modelih.
   static const schemaV1 = [

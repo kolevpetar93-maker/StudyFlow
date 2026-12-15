@@ -8,6 +8,7 @@ import '../services/database/app_database.dart';
 import '../services/database/session_repository.dart';
 import '../services/database/subject_repository.dart';
 import '../services/database/task_repository.dart';
+import '../services/database/user_repository.dart';
 
 /// Odprta baza SQLite. Bazo odpremo v main() pred zagonom aplikacije in
 /// jo podamo z `databaseProvider.overrideWithValue(db)`; v testih podamo
@@ -35,8 +36,30 @@ final authStateProvider = StreamProvider<AuthUser?>(
 
 final clockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
 
-/// Uporabnik, čigar podatke prikazujemo. Do prijave (#20) je to gost.
-final currentUserIdProvider = Provider<String>((ref) => guestUserId);
+/// Čigave podatke aplikacija trenutno prikazuje. Spremeni ga le
+/// AccountDataGate, ko je vrstica uporabnika v bazi pripravljena (#22).
+class ActiveUser extends Notifier<String> {
+  @override
+  String build() => guestUserId;
+
+  void set(String userId) => state = userId;
+}
+
+final activeUserProvider = NotifierProvider<ActiveUser, String>(ActiveUser.new);
+
+/// Uporabnik, čigar podatke prikazujemo: gost ali prijavljeni račun.
+/// Vsi providerji podatkov ga opazujejo, zato se ob prijavi ali odjavi
+/// sami osvežijo.
+final currentUserIdProvider = Provider<String>(
+  (ref) => ref.watch(activeUserProvider),
+);
+
+final userRepositoryProvider = Provider<UserRepository>(
+  (ref) => UserRepository(
+    ref.watch(databaseProvider),
+    now: ref.watch(clockProvider),
+  ),
+);
 
 final subjectRepositoryProvider = Provider<SubjectRepository>(
   (ref) => SubjectRepository(
