@@ -5,6 +5,9 @@ import 'package:studyflow/models/study_stats.dart';
 import 'package:studyflow/providers/data_providers.dart';
 import 'package:studyflow/providers/sync_providers.dart';
 
+import 'package:studyflow/providers/settings_provider.dart';
+import 'package:studyflow/models/user_settings.dart';
+
 import 'package:studyflow/providers/calendar_provider.dart';
 
 import 'fake_auth_service.dart';
@@ -21,12 +24,22 @@ Widget testApp({
   FakeSubjectRepository? subjects,
   FakeAuthService? auth,
   FakeUserRepository? users,
+  SettingsStore? settings,
 }) => ProviderScope(
   overrides: [
     if (calendar != null)
       calendarStoreProvider.overrideWithValue(calendar)
     else
       weekProvider.overrideWith((ref, monday) async => []),
+    if (settings != null)
+      settingsStoreProvider.overrideWithValue(settings)
+    else
+      settingsProvider.overrideWith(
+        (ref) async => UserSettings(
+          userId: ref.watch(currentUserIdProvider),
+          updatedAt: DateTime(2026),
+        ),
+      ),
     studyStatsProvider.overrideWith((ref) async => stats),
     openTasksProvider.overrideWith((ref) async => tasks),
     subjectRepositoryProvider.overrideWithValue(
