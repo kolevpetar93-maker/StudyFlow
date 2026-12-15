@@ -9,6 +9,7 @@ import 'screens/pomodoro_screen.dart';
 import 'screens/subjects_screen.dart';
 import 'services/database/app_database.dart';
 import 'widgets/account_button.dart';
+import 'widgets/account_data_gate.dart';
 import 'widgets/study_style.dart';
 
 Future<void> main() async {
@@ -139,95 +140,97 @@ class _StudyFlowAppState extends State<StudyFlowApp> {
     theme: studyTheme(Brightness.light),
     darkTheme: studyTheme(Brightness.dark),
     themeMode: _dark ? ThemeMode.dark : ThemeMode.light,
-    home: LayoutBuilder(
-      builder: (context, constraints) {
-        final desktop = constraints.maxWidth >= 1050;
-        return Scaffold(
-          body: SafeArea(
-            child: desktop
-                ? Row(
-                    children: [
-                      _Sidebar(
-                        selected: _selected,
-                        onSelect: (i) => setState(() => _selected = i),
-                        labels: _labels,
-                        icons: _icons,
-                      ),
-                      Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(35, 22, 37, 0),
-                          child: Column(
-                            children: [
-                              _TopToolbar(
-                                title: _labels[_selected],
-                                isDark: _dark,
-                                toggleTheme: () =>
-                                    setState(() => _dark = !_dark),
-                                compact: false,
-                              ),
-                              const SizedBox(height: 14),
-                              Expanded(
-                                child: IndexedStack(
-                                  index: _selected,
-                                  children: _tabBodies(),
+    home: AccountDataGate(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final desktop = constraints.maxWidth >= 1050;
+          return Scaffold(
+            body: SafeArea(
+              child: desktop
+                  ? Row(
+                      children: [
+                        _Sidebar(
+                          selected: _selected,
+                          onSelect: (i) => setState(() => _selected = i),
+                          labels: _labels,
+                          icons: _icons,
+                        ),
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(35, 22, 37, 0),
+                            child: Column(
+                              children: [
+                                _TopToolbar(
+                                  title: _labels[_selected],
+                                  isDark: _dark,
+                                  toggleTheme: () =>
+                                      setState(() => _dark = !_dark),
+                                  compact: false,
                                 ),
-                              ),
-                            ],
+                                const SizedBox(height: 14),
+                                Expanded(
+                                  child: IndexedStack(
+                                    index: _selected,
+                                    children: _tabBodies(),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
-                      ),
-                    ],
-                  )
-                : Column(
-                    children: [
-                      _TopToolbar(
-                        title: _labels[_selected],
-                        isDark: _dark,
-                        toggleTheme: () => setState(() => _dark = !_dark),
-                        compact: true,
-                      ),
-                      Expanded(
-                        child: IndexedStack(
-                          index: _selected,
-                          children: _tabBodies(),
+                      ],
+                    )
+                  : Column(
+                      children: [
+                        _TopToolbar(
+                          title: _labels[_selected],
+                          isDark: _dark,
+                          toggleTheme: () => setState(() => _dark = !_dark),
+                          compact: true,
                         ),
+                        Expanded(
+                          child: IndexedStack(
+                            index: _selected,
+                            children: _tabBodies(),
+                          ),
+                        ),
+                      ],
+                    ),
+            ),
+            bottomNavigationBar: desktop
+                ? null
+                : NavigationBar(
+                    height: 74,
+                    selectedIndex: _mobileIndex(_selected),
+                    onDestinationSelected: (i) =>
+                        setState(() => _selected = [0, 1, 2, 3, 5][i]),
+                    destinations: const [
+                      NavigationDestination(
+                        icon: Icon(Icons.home_outlined),
+                        selectedIcon: Icon(Icons.home_rounded),
+                        label: 'Danes',
+                      ),
+                      NavigationDestination(
+                        icon: Icon(Icons.calendar_today_outlined),
+                        label: 'Načrt',
+                      ),
+                      NavigationDestination(
+                        icon: Icon(Icons.book_outlined),
+                        label: 'Predmeti',
+                      ),
+                      NavigationDestination(
+                        icon: Icon(Icons.hourglass_bottom_outlined),
+                        label: 'Fokus',
+                      ),
+                      NavigationDestination(
+                        icon: Icon(Icons.bar_chart_outlined),
+                        label: 'Napredek',
                       ),
                     ],
                   ),
-          ),
-          bottomNavigationBar: desktop
-              ? null
-              : NavigationBar(
-                  height: 74,
-                  selectedIndex: _mobileIndex(_selected),
-                  onDestinationSelected: (i) =>
-                      setState(() => _selected = [0, 1, 2, 3, 5][i]),
-                  destinations: const [
-                    NavigationDestination(
-                      icon: Icon(Icons.home_outlined),
-                      selectedIcon: Icon(Icons.home_rounded),
-                      label: 'Danes',
-                    ),
-                    NavigationDestination(
-                      icon: Icon(Icons.calendar_today_outlined),
-                      label: 'Načrt',
-                    ),
-                    NavigationDestination(
-                      icon: Icon(Icons.book_outlined),
-                      label: 'Predmeti',
-                    ),
-                    NavigationDestination(
-                      icon: Icon(Icons.hourglass_bottom_outlined),
-                      label: 'Fokus',
-                    ),
-                    NavigationDestination(
-                      icon: Icon(Icons.bar_chart_outlined),
-                      label: 'Napredek',
-                    ),
-                  ],
-                ),
-        );
-      },
+          );
+        },
+      ),
     ),
   );
 
