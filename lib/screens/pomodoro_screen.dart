@@ -6,7 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../providers/data_providers.dart';
 import '../providers/calendar_provider.dart';
-
+import '../providers/settings_provider.dart';
+import '../models/user_settings.dart';
 import '../services/ambient_audio_service.dart';
 import '../services/database/data_exception.dart';
 import '../services/movement_service.dart';
@@ -24,8 +25,22 @@ class PomodoroScreenState extends ConsumerState<PomodoroScreen>
   final MovementService _motion = MovementService();
   Timer? _ticker;
   DateTime? _endTime;
-
+  UserSettings? _pending;
   bool _started = false;
+
+  void _applyPreferences() {
+    final settings = _pending;
+    if (settings == null) return;
+    _pending = null;
+    _focusMinutes = settings.focusMinutes;
+    _breakMinutes = settings.breakMinutes;
+    _mode = switch ((_focusMinutes, _breakMinutes)) {
+      (25, 5) => '25/5',
+      (50, 10) => '50/10',
+      _ => 'custom',
+    };
+    _remaining = (_break ? _breakMinutes : _focusMinutes) * 60;
+  }
 
   String _mode = '25/5';
   String _subject = '';
@@ -62,6 +77,16 @@ class PomodoroScreenState extends ConsumerState<PomodoroScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    ref.listenManual(settingsProvider, (_, state) {
+      final value = state.value;
+      if (value == null ||
+          !mounted ||
+          value.userId != ref.read(currentUserIdProvider)) {
+        return;
+      }
+      _pending = value;
+      if (!_started) setState(_applyPreferences);
+    }, fireImmediately: true);
     _motion.onCount = (n) {
       if (!mounted) return;
       setState(() {
@@ -271,6 +296,7 @@ class PomodoroScreenState extends ConsumerState<PomodoroScreen>
     _resetCheckInHistory();
     setState(() {
       _started = false;
+      _pending = null;
       _mode = mode;
       _break = false;
       _cycle = 1;
@@ -327,11 +353,15 @@ class PomodoroScreenState extends ConsumerState<PomodoroScreen>
     setState(() {
       _started = false;
       _break = completedFocus;
+      _applyPreferences();
       if (!completedFocus) _cycle = _cycle == 4 ? 1 : _cycle + 1;
       _remaining = (_break ? _breakMinutes : _focusMinutes) * 60;
       _movements = 0;
     });
-    if (!mounted) return;
+    if (!mounted ||
+        ref.read(settingsProvider).value?.remindersEnabled == false) {
+      return;
+    }
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -397,6 +427,7 @@ class PomodoroScreenState extends ConsumerState<PomodoroScreen>
     _selectedPlan = null;
     _stop();
     _started = false;
+    _applyPreferences();
     _resetCheckInHistory();
     setState(() {
       _break = false;
@@ -422,6 +453,7 @@ class PomodoroScreenState extends ConsumerState<PomodoroScreen>
     _resetCheckInHistory();
     setState(() {
       _started = false;
+      _pending = null;
       _mode = 'custom';
       _focusMinutes = result.$1;
       _breakMinutes = result.$2;

@@ -11,7 +11,7 @@ const guestUserId = 'guest';
 /// sinhronizacijo v #21), povečamo različico in dodamo korak v [_upgrade],
 /// da obstoječi uporabniki ne izgubijo podatkov.
 class AppDatabase {
-  static const version = 3;
+  static const version = 4;
   static const fileName = 'studyflow.db';
 
   /// Odpre bazo na napravi. [factory] in [path] zamenjamo v testih
@@ -83,6 +83,18 @@ class AppDatabase {
         user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
         last_pulled INTEGER NOT NULL DEFAULT 0,
         last_synced_at INTEGER
+      )''',
+    ],
+    4: [
+      '''
+      CREATE TABLE user_settings (
+        user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+        availability TEXT NOT NULL,
+        focus_minutes INTEGER NOT NULL CHECK (focus_minutes BETWEEN 1 AND 180),
+        break_minutes INTEGER NOT NULL CHECK (break_minutes BETWEEN 1 AND 60),
+        reminders_enabled INTEGER NOT NULL CHECK (reminders_enabled IN (0,1)),
+        calendar_id TEXT,
+        updated_at INTEGER NOT NULL
       )''',
     ],
   };

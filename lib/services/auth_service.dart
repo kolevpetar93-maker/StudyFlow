@@ -65,6 +65,8 @@ abstract class AuthService {
 
   Future<void> sendPasswordReset(String email);
 
+  Future<void> updateDisplayName(String name);
+
   Future<void> signOut();
 }
 
@@ -94,7 +96,7 @@ class FirebaseAuthService implements AuthService {
   }
 
   @override
-  Stream<AuthUser?> authStateChanges() => _auth.authStateChanges().map(_toUser);
+  Stream<AuthUser?> authStateChanges() => _auth.userChanges().map(_toUser);
 
   @override
   AuthUser? get currentUser => _toUser(_auth.currentUser);
@@ -133,6 +135,14 @@ class FirebaseAuthService implements AuthService {
       _guard(() => _auth.sendPasswordResetEmail(email: email.trim()));
 
   @override
+  Future<void> updateDisplayName(String name) => _guard(() async {
+    final user = _auth.currentUser;
+    if (user == null) throw const AuthException('Najprej se prijavi.');
+    if (name.trim().isEmpty) throw const AuthException('Vnesi prikazno ime.');
+    await user.updateDisplayName(name.trim());
+  });
+
+  @override
   Future<void> signOut() => _guard(_auth.signOut);
 }
 
@@ -166,6 +176,9 @@ class UnavailableAuthService implements AuthService {
 
   @override
   Future<void> sendPasswordReset(String email) => Future.error(_error);
+
+  @override
+  Future<void> updateDisplayName(String name) => Future.error(_error);
 
   @override
   Future<void> signOut() async {}

@@ -86,6 +86,13 @@ class FakeAuthService implements AuthService {
   }
 
   @override
+  Future<void> updateDisplayName(String name) async {
+    _check();
+    final user = _user!;
+    _set(AuthUser(uid: user.uid, email: user.email, displayName: name));
+  }
+
+  @override
   Future<void> signOut() async {
     _check();
     _set(null);
