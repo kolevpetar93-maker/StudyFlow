@@ -1,0 +1,117 @@
+import 'package:path/path.dart' as p;
+import 'package:sqflite/sqflite.dart';
+
+/// Uporabnik, ki uporablja aplikacijo brez prijave (gostujoči način).
+/// Po prijavi (#20) se podatki zapisujejo pod Firebase uid.
+const guestUserId = 'guest';
+
+/// Odpre lokalno bazo SQLite in ustvari tabele po ER diagramu.
+///
+/// Shema ima različico [version]. Ko spremenimo tabele (npr. za
+/// sinhronizacijo v #21), povečamo različico in dodamo korak v [_upgrade],
+/// da obstoječi uporabniki ne izgubijo podatkov.
+class AppDatabase {
+  static const version = 1;
+  static const fileName = 'studyflow.db';
+
+  /// Odpre bazo na napravi. [factory] in [path] zamenjamo v testih
+  /// (baza v pomnilniku prek sqflite_common_ffi).
+  static Future<Database> open({DatabaseFactory? factory, String? path}) async {
+    final dbFactory = factory ?? databaseFactory;
+    final dbPath = path ?? p.join(await dbFactory.getDatabasesPath(), fileName);
+    return dbFactory.openDatabase(
+      dbPath,
+      options: OpenDatabaseOptions(
+        version: version,
+        // SQLite ima tuje ključe privzeto izklopljene.
+        onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
+        onCreate: _create,
+        onUpgrade: _upgrade,
+      ),
+    );
+  }
+
+  static Future<void> _create(Database db, int version) async {
+    final batch = db.batch();
+    for (final statement in schemaV1) {
+      batch.execute(statement);
+    }
+    batch.insert('users', {
+      'id': guestUserId,
+      'email': null,
+      'display_name': 'Gost',
+      'created_at': DateTime.now().toUtc().millisecondsSinceEpoch,
+    });
+    await batch.commit(noResult: true);
+  }
+
+  static Future<void> _upgrade(Database db, int from, int to) async {
+    // Še ni novejših različic. Primer za prihodnost:
+    // if (from < 2) await db.execute('ALTER TABLE ... ADD COLUMN ...');
+  }
+
+  /// Tabele različice 1. Imena stolpcev se ujemajo s toMap() v modelih.
+  static const schemaV1 = [
+    '''
+    CREATE TABLE users (
+      id TEXT PRIMARY KEY,
+      email TEXT,
+      display_name TEXT,
+      created_at INTEGER NOT NULL
+    )''',
+    '''
+    CREATE TABLE subjects (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      name TEXT NOT NULL CHECK (length(trim(name)) > 0),
+      description TEXT,
+      color INTEGER NOT NULL,
+      archived INTEGER NOT NULL DEFAULT 0 CHECK (archived IN (0, 1)),
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL,
+      deleted INTEGER NOT NULL DEFAULT 0 CHECK (deleted IN (0, 1))
+    )''',
+    // Ime predmeta je unikatno za uporabnika (ne glede na velike črke),
+    // izbrisani predmeti pa ime sprostijo.
+    '''
+    CREATE UNIQUE INDEX idx_subjects_user_name
+      ON subjects (user_id, name COLLATE NOCASE) WHERE deleted = 0''',
+    '''
+    CREATE TABLE tasks (
+      id TEXT PRIMARY KEY,
+      subject_id TEXT NOT NULL REFERENCES subjects(id) ON DELETE CASCADE,
+      title TEXT NOT NULL CHECK (length(trim(title)) > 0),
+      type TEXT NOT NULL CHECK (type IN ('naloga', 'izpit', 'kolokvij')),
+      due_at INTEGER NOT NULL,
+      priority INTEGER NOT NULL CHECK (priority BETWEEN 1 AND 3),
+      difficulty TEXT NOT NULL
+        CHECK (difficulty IN ('nizka', 'srednja', 'visoka')),
+      estimated_minutes INTEGER NOT NULL CHECK (estimated_minutes >= 0),
+      suggested_minutes INTEGER,
+      actual_minutes INTEGER NOT NULL DEFAULT 0 CHECK (actual_minutes >= 0),
+      status TEXT NOT NULL
+        CHECK (status IN ('ni_zaceto', 'v_teku', 'opravljeno')),
+      completed_at INTEGER,
+      updated_at INTEGER NOT NULL,
+      deleted INTEGER NOT NULL DEFAULT 0 CHECK (deleted IN (0, 1))
+    )''',
+    'CREATE INDEX idx_tasks_subject ON tasks (subject_id)',
+    '''
+    CREATE TABLE study_sessions (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      task_id TEXT REFERENCES tasks(id) ON DELETE CASCADE,
+      planned_start INTEGER NOT NULL,
+      planned_minutes INTEGER NOT NULL CHECK (planned_minutes > 0),
+      locked INTEGER NOT NULL DEFAULT 0 CHECK (locked IN (0, 1)),
+      active_minutes INTEGER NOT NULL DEFAULT 0 CHECK (active_minutes >= 0),
+      state TEXT NOT NULL
+        CHECK (state IN ('nacrtovana', 'izvedena', 'izpuscena')),
+      updated_at INTEGER NOT NULL,
+      deleted INTEGER NOT NULL DEFAULT 0 CHECK (deleted IN (0, 1))
+    )''',
+    'CREATE INDEX idx_sessions_task ON study_sessions (task_id)',
+    'CREATE INDEX idx_sessions_user_start '
+        'ON study_sessions (user_id, planned_start)',
+  ];
+}
