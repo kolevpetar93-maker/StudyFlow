@@ -56,6 +56,36 @@ void main() {
       expect(stats.streak, 1);
     });
 
+    test('predmeti so urejeni po imenu in imajo število nalog', () async {
+      final repo = container.read(subjectRepositoryProvider);
+      final math = await repo.create(
+        userId: guestUserId,
+        name: 'Matematika',
+        color: 0xFF000000,
+      );
+      final physics = await repo.create(
+        userId: guestUserId,
+        name: 'Fizika',
+        color: 0xFF000000,
+      );
+      await container
+          .read(taskRepositoryProvider)
+          .create(
+            subjectId: math.id,
+            title: 'Vaje',
+            type: TaskType.assignment,
+            dueAt: DateTime.utc(2026, 12, 20),
+            priority: 2,
+            difficulty: Difficulty.medium,
+            estimatedMinutes: 30,
+          );
+
+      final subjects = await container.read(subjectsProvider.future);
+      expect(subjects.map((s) => s.name), ['Fizika', 'Matematika']);
+      final counts = await container.read(subjectTaskCountsProvider.future);
+      expect(counts, {math.id: 1, physics.id: 0});
+    });
+
     test('odprte naloge imajo ime predmeta, opravljene ne', () async {
       final subject = await container
           .read(subjectRepositoryProvider)
