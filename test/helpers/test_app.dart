@@ -6,6 +6,7 @@ import 'package:studyflow/providers/data_providers.dart';
 
 import 'fake_auth_service.dart';
 import 'fake_subject_repository.dart';
+import 'fake_user_repository.dart';
 
 /// Aplikacija za widget teste: podatke iz baze zamenjamo s fiksnimi
 /// vrednostmi oziroma s predmeti v pomnilniku, ker prava SQLite baza ne
@@ -15,6 +16,7 @@ Widget testApp({
   List<OpenTask> tasks = const [],
   FakeSubjectRepository? subjects,
   FakeAuthService? auth,
+  FakeUserRepository? users,
 }) => ProviderScope(
   overrides: [
     studyStatsProvider.overrideWith((ref) async => stats),
@@ -22,6 +24,7 @@ Widget testApp({
     subjectRepositoryProvider.overrideWithValue(
       subjects ?? FakeSubjectRepository(),
     ),
+    userRepositoryProvider.overrideWithValue(users ?? FakeUserRepository()),
     if (auth != null) ...[
       firebaseReadyProvider.overrideWithValue(true),
       authServiceProvider.overrideWithValue(auth),
