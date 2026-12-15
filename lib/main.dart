@@ -8,6 +8,7 @@ import 'screens/dashboard_screen.dart';
 import 'screens/pomodoro_screen.dart';
 import 'screens/subjects_screen.dart';
 import 'services/database/app_database.dart';
+import 'widgets/account_button.dart';
 import 'widgets/study_style.dart';
 
 Future<void> main() async {
@@ -331,36 +332,7 @@ class _Sidebar extends StatelessWidget {
           const Spacer(),
           Divider(color: Theme.of(context).dividerColor.withValues(alpha: .35)),
           const SizedBox(height: 16),
-          Row(
-            children: [
-              const CircleAvatar(
-                radius: 21,
-                backgroundColor: Color(0xFFEADDCF),
-                child: Icon(
-                  Icons.person_outline_rounded,
-                  color: StudyColors.cocoa,
-                ),
-              ),
-              const SizedBox(width: 11),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Gostujoči način',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: Theme.of(context).colorScheme.onSurface,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  Text(
-                    'Prijava še ni na voljo',
-                    style: TextStyle(fontSize: 10.5, color: muted),
-                  ),
-                ],
-              ),
-            ],
-          ),
+          AccountSummary(muted: muted),
         ],
       ),
     );
@@ -440,17 +412,7 @@ class _TopToolbar extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 10),
-          const Tooltip(
-            message: 'Gostujoči način · prijava še ni na voljo',
-            child: CircleAvatar(
-              radius: 19,
-              backgroundColor: Color(0xFFE9DED1),
-              child: Icon(
-                Icons.person_outline_rounded,
-                color: StudyColors.cocoa,
-              ),
-            ),
-          ),
+          const AccountButton(),
         ],
       ),
     );
