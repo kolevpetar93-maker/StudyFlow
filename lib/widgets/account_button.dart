@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../providers/data_providers.dart';
+import '../providers/sync_providers.dart';
 import '../screens/auth_screen.dart';
 import '../services/auth_service.dart';
 import 'study_style.dart';
@@ -26,14 +27,24 @@ class AccountButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(authStateProvider).value;
+    final sync = ref.watch(syncControllerProvider);
+    final problem =
+        sync.phase == SyncPhase.offline || sync.phase == SyncPhase.error;
     return Tooltip(
       message: user == null
           ? 'Gostujoči način · tapni za prijavo'
+          : problem
+          ? 'Račun: ${user.label} · ${sync.message ?? 'ni sinhronizirano'}'
           : 'Račun: ${user.label}',
       child: InkWell(
         customBorder: const CircleBorder(),
         onTap: () => openAccount(context, user),
-        child: _Avatar(user: user, radius: 19),
+        child: Badge(
+          isLabelVisible: user != null && problem,
+          backgroundColor: Theme.of(context).colorScheme.error,
+          label: const Icon(Icons.cloud_off, size: 10, color: Colors.white),
+          child: _Avatar(user: user, radius: 19),
+        ),
       ),
     );
   }
@@ -166,10 +177,7 @@ class _AccountSheetState extends ConsumerState<_AccountSheet> {
               ],
             ),
             const SizedBox(height: 16),
-            const Text(
-              'Podatki so zaenkrat shranjeni na tej napravi.',
-              style: TextStyle(height: 1.4),
-            ),
+            const SyncStatusPanel(),
             const SizedBox(height: 18),
             OutlinedButton.icon(
               onPressed: _busy ? null : _signOut,
@@ -179,6 +187,89 @@ class _AccountSheetState extends ConsumerState<_AccountSheet> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Stanje sinhronizacije s Firestore in gumb za ročni zagon (#21).
+class SyncStatusPanel extends ConsumerWidget {
+  const SyncStatusPanel({super.key});
+
+  static String _time(DateTime t) =>
+      '${t.day}. ${t.month}. ob ${t.hour}:${t.minute.toString().padLeft(2, '0')}';
+
+  static String _changes(int n) => switch (n % 100) {
+    1 => '$n sprememba čaka',
+    2 => '$n spremembi čakata',
+    3 || 4 => '$n spremembe čakajo',
+    _ => '$n sprememb čaka',
+  };
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final sync = ref.watch(syncControllerProvider);
+    final scheme = Theme.of(context).colorScheme;
+    final (icon, title, color) = switch (sync.phase) {
+      SyncPhase.syncing => (Icons.sync, 'Sinhroniziram …', scheme.primary),
+      SyncPhase.offline => (Icons.cloud_off, 'Brez povezave', scheme.error),
+      SyncPhase.error => (
+        Icons.error_outline,
+        'Napaka sinhronizacije',
+        scheme.error,
+      ),
+      _ when sync.lastSyncedAt == null => (
+        Icons.cloud_queue,
+        'Še ni sinhronizirano',
+        scheme.primary,
+      ),
+      _ => (
+        Icons.cloud_done_outlined,
+        sync.pending == 0
+            ? 'Podatki so shranjeni v oblaku'
+            : 'Nekaj sprememb še čaka',
+        scheme.primary,
+      ),
+    };
+    final details = [
+      if (sync.message != null) sync.message!,
+      if (sync.pending > 0) '${_changes(sync.pending)} na pošiljanje.',
+      if (sync.lastSyncedAt != null)
+        'Zadnja sinhronizacija: ${_time(sync.lastSyncedAt!)}.',
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Icon(icon, color: color),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                title,
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ),
+            if (sync.phase == SyncPhase.syncing)
+              const SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+          ],
+        ),
+        if (details.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          Text(details.join(' '), style: const TextStyle(height: 1.4)),
+        ],
+        const SizedBox(height: 10),
+        TextButton.icon(
+          onPressed: sync.phase == SyncPhase.syncing
+              ? null
+              : () => ref.read(syncControllerProvider.notifier).syncNow(),
+          icon: const Icon(Icons.sync),
+          label: const Text('Sinhroniziraj zdaj'),
+        ),
+      ],
     );
   }
 }
