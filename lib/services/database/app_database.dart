@@ -11,7 +11,7 @@ const guestUserId = 'guest';
 /// sinhronizacijo v #21), povečamo različico in dodamo korak v [_upgrade],
 /// da obstoječi uporabniki ne izgubijo podatkov.
 class AppDatabase {
-  static const version = 2;
+  static const version = 3;
   static const fileName = 'studyflow.db';
 
   /// Odpre bazo na napravi. [factory] in [path] zamenjamo v testih
@@ -70,6 +70,20 @@ class AppDatabase {
     2: [
       'ALTER TABLE users ADD COLUMN guest_data_decided INTEGER NOT NULL '
           'DEFAULT 0 CHECK (guest_data_decided IN (0, 1))',
+    ],
+    // #21: sinhronizacija s Cloud Firestore. Zapis ni sinhroniziran,
+    // dokler se synced_at ne ujema z updated_at. sync_state hrani, do
+    // katerega strežniškega časa smo že prenesli spremembe.
+    3: [
+      'ALTER TABLE subjects ADD COLUMN synced_at INTEGER',
+      'ALTER TABLE tasks ADD COLUMN synced_at INTEGER',
+      'ALTER TABLE study_sessions ADD COLUMN synced_at INTEGER',
+      '''
+      CREATE TABLE sync_state (
+        user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+        last_pulled INTEGER NOT NULL DEFAULT 0,
+        last_synced_at INTEGER
+      )''',
     ],
   };
 

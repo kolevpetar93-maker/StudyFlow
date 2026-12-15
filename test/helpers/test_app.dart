@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:studyflow/main.dart';
 import 'package:studyflow/models/study_stats.dart';
 import 'package:studyflow/providers/data_providers.dart';
+import 'package:studyflow/providers/sync_providers.dart';
 
 import 'fake_auth_service.dart';
 import 'fake_subject_repository.dart';
@@ -25,6 +26,10 @@ Widget testApp({
       subjects ?? FakeSubjectRepository(),
     ),
     userRepositoryProvider.overrideWithValue(users ?? FakeUserRepository()),
+    // Widget testi ne sinhronizirajo s Firestore (logiko preveri
+    // sync_service_test.dart).
+    autoSyncProvider.overrideWithValue(false),
+    syncServiceProvider.overrideWithValue(null),
     if (auth != null) ...[
       firebaseReadyProvider.overrideWithValue(true),
       authServiceProvider.overrideWithValue(auth),
