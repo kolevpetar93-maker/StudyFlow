@@ -1,7 +1,9 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'providers/data_providers.dart';
+import 'firebase_options.dart';
 import 'screens/dashboard_screen.dart';
 import 'screens/pomodoro_screen.dart';
 import 'screens/subjects_screen.dart';
@@ -10,17 +12,36 @@ import 'widgets/study_style.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  final firebaseReady = await _initFirebase();
   try {
     // Bazo odpremo pred zagonom, da jo imajo vsi zasloni takoj na voljo.
     final db = await AppDatabase.open();
     runApp(
       ProviderScope(
-        overrides: [databaseProvider.overrideWithValue(db)],
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          firebaseReadyProvider.overrideWithValue(firebaseReady),
+        ],
         child: const StudyFlowApp(),
       ),
     );
   } catch (error) {
     runApp(_DatabaseErrorApp(error: error));
+  }
+}
+
+/// Poveže aplikacijo s projektom Firebase. Aplikacija deluje tudi brez
+/// povezave (podatki so v SQLite), zato napaka tu ne ustavi zagona;
+/// nedosegljiva je le prijava.
+Future<bool> _initFirebase() async {
+  try {
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
+    return true;
+  } catch (error) {
+    debugPrint('Firebase ni na voljo: $error');
+    return false;
   }
 }
 

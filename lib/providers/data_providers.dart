@@ -16,6 +16,10 @@ final databaseProvider = Provider<Database>(
 );
 
 /// Trenutni čas; v testih ga zamenjamo s fiksnim časom.
+/// Ali se je aplikacija ob zagonu povezala s projektom Firebase.
+/// Brez povezave aplikacija deluje lokalno, prijava pa ni na voljo.
+final firebaseReadyProvider = Provider<bool>((ref) => false);
+
 final clockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
 
 /// Uporabnik, čigar podatke prikazujemo. Do prijave (#20) je to gost.
