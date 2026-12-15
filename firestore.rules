@@ -1,0 +1,31 @@
+rules_version = '2';
+
+// Varnostna pravila za StudyFlow (#21).
+// Vsak prijavljeni uporabnik bere in piše samo svoje dokumente pod
+// users/{uid}/subjects|tasks|sessions. Vse ostalo je zavrnjeno.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    function isSyncedCollection(collection) {
+      return collection in ['subjects', 'tasks', 'sessions'];
+    }
+
+    match /users/{uid}/{collection}/{docId} {
+      allow read: if isOwner(uid) && isSyncedCollection(collection);
+
+      // Dokument mora imeti isti id kot zapis v SQLite, čas spremembe mora
+      // postaviti strežnik (po njem aplikacija prenaša novosti), oznaka
+      // izbrisa pa mora biti 0 ali 1. Dokumentov ne brišemo: izbris je
+      // zapis z deleted = 1, da ga dobijo tudi druge naprave.
+      allow create, update: if isOwner(uid)
+        && isSyncedCollection(collection)
+        && request.resource.data.id == docId
+        && request.resource.data.server_updated == request.time
+        && request.resource.data.updated_at is int
+        && request.resource.data.deleted in [0, 1];
+    }
+  }
+}
