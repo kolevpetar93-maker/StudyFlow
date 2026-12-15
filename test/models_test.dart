@@ -109,6 +109,7 @@ void main() {
     LearningSession at(int hour, {int minutes = 50, String? taskId = 't1'}) =>
         LearningSession(
           id: 'ls$hour',
+          userId: 'u1',
           taskId: taskId,
           plannedStart: DateTime.utc(2026, 12, 16, hour),
           plannedMinutes: minutes,

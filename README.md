@@ -34,7 +34,7 @@ Mobilni prikaz, poslovna logika in podatkovni repozitoriji so ločeni. Lokalni n
 
 [Projektna dokumentacija v Wordu](Dokumentacija/StudyFlow_Podrobna_dokumentacija.docx) opisuje funkcionalnosti, mobilne zaslone, podatkovni model in arhitekturo.
 
-Projekt ima prazno Flutter/Dart osnovo. Ob zagonu se prikaže prazen zaslon. Funkcionalnosti, navigacija, podatkovna baza in zunanje storitve še niso implementirane. Navedene funkcionalnosti in tehnologije opisujejo načrtovano rešitev.
+[Podatkovna baza](Dokumentacija/podatkovna_baza.md) opisuje izvedeno shemo SQLite, razlike od ER diagrama, migracije, sinhronizacijo s Cloud Firestore in varnostna pravila.
 
 ### Začetna struktura
 
@@ -70,6 +70,33 @@ V korenski mapi projekta:
 flutter pub get --enforce-lockfile
 flutter run
 ```
+
+### Nastavitev Firebase
+
+Aplikacija za prijavo uporablja Firebase (projekt `studyflow-623af`). Datoteka `lib/firebase_options.dart` z nastavitvami projekta **ni v repozitoriju** (`.gitignore`), zato jo vsak član ustvari sam:
+
+1. Lastnik projekta te doda v Firebase konzoli (*Project settings → Users and permissions*).
+2. Namesti orodji in se prijavi:
+
+   ```sh
+   npm install -g firebase-tools
+   dart pub global activate flutterfire_cli
+   firebase login
+   ```
+
+3. V korenski mapi projekta ustvari datoteko z nastavitvami:
+
+   ```sh
+   flutterfire configure --project=studyflow-623af --platforms=android,ios \
+     --android-package-name=si.studyflow.studyflow --ios-bundle-id=si.studyflow.studyflow \
+     --out=lib/firebase_options.dart
+   ```
+
+   Ukaz lahko ustvari tudi `google-services.json`, `GoogleService-Info.plist` in spremeni datoteke Gradle. Teh sprememb ne potrdi v Git: aplikacija Firebase zažene samo z `lib/firebase_options.dart`.
+
+Če Firebase ni dosegljiv, aplikacija deluje naprej z lokalno bazo SQLite, prijava pa ni na voljo.
+
+V GitHub Actions korak *Create Firebase options* datoteko ustvari iz skrivnosti `FIREBASE_OPTIONS_DART` (vsebina datoteke, kodirana z `base64`). Če skrivnost ni nastavljena, uporabi nadomestno datoteko `tool/firebase_options_placeholder.dart`, da analiza in testi še vedno delujejo.
 
 ### Začetna preverjanja
 

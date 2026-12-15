@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../services/study_store.dart';
+import '../models/models.dart';
+import '../models/study_stats.dart';
+import '../providers/data_providers.dart';
+import '../services/database/data_exception.dart';
 import '../widgets/study_style.dart';
 
 /// Desktop: the sidebar and top toolbar are provided by main.dart.
 /// Mobile: the same dashboard content automatically stacks vertically.
-class DashboardScreen extends StatelessWidget {
-  final StudyStore store;
+class DashboardScreen extends ConsumerWidget {
   final VoidCallback openPomodoro;
   final VoidCallback toggleTheme;
   final bool isDark;
@@ -14,7 +17,6 @@ class DashboardScreen extends StatelessWidget {
 
   const DashboardScreen({
     super.key,
-    required this.store,
     required this.openPomodoro,
     required this.toggleTheme,
     required this.isDark,
@@ -22,250 +24,274 @@ class DashboardScreen extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: store,
-      builder: (context, _) => LayoutBuilder(
-        builder: (context, constraints) {
-          final compact = constraints.maxWidth < 740;
-          final panel = Theme.of(context).colorScheme.surface;
-          final ink = Theme.of(context).colorScheme.onSurface;
-          final muted = Theme.of(context).brightness == Brightness.dark
-              ? const Color(0xFFBDB2A7)
-              : const Color(0xFF8A8177);
-          const sageBg = Color(0xFFE9EFE6);
-          const honeyBg = Color(0xFFF8ECD5);
-          final dark = Theme.of(context).brightness == Brightness.dark;
-          return ListView(
-            padding: EdgeInsets.fromLTRB(
-              compact ? 17 : 4,
-              compact ? 18 : 20,
-              compact ? 17 : 4,
-              40,
+  Widget build(BuildContext context, WidgetRef ref) {
+    // Dokler se podatki nalagajo, pokažemo ničle namesto izmišljenih vrednosti.
+    final stats = ref.watch(studyStatsProvider).value ?? StudyStats.empty;
+    final openTasks = ref.watch(openTasksProvider);
+    final tasks = openTasks.value ?? const <OpenTask>[];
+    final plannedMinutes = tasks.fold(
+      0,
+      (sum, t) => sum + t.task.remainingMinutes,
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact = constraints.maxWidth < 740;
+        final panel = Theme.of(context).colorScheme.surface;
+        final ink = Theme.of(context).colorScheme.onSurface;
+        final muted = Theme.of(context).brightness == Brightness.dark
+            ? const Color(0xFFBDB2A7)
+            : const Color(0xFF8A8177);
+        const sageBg = Color(0xFFE9EFE6);
+        const honeyBg = Color(0xFFF8ECD5);
+        final dark = Theme.of(context).brightness == Brightness.dark;
+        return ListView(
+          padding: EdgeInsets.fromLTRB(
+            compact ? 17 : 4,
+            compact ? 18 : 20,
+            compact ? 17 : 4,
+            40,
+          ),
+          children: [
+            Text(
+              'TVOJ PROSTOR ZA NAPREDEK',
+              style: TextStyle(
+                fontSize: 11,
+                letterSpacing: 2.5,
+                fontWeight: FontWeight.w800,
+                color: Theme.of(context).colorScheme.primary,
+              ),
             ),
-            children: [
-              Text(
-                'TVOJ PROSTOR ZA NAPREDEK',
-                style: TextStyle(
-                  fontSize: 11,
-                  letterSpacing: 2.5,
-                  fontWeight: FontWeight.w800,
-                  color: Theme.of(context).colorScheme.primary,
-                ),
+            const SizedBox(height: 10),
+            Text(
+              'Dober dan! ✳',
+              style: TextStyle(
+                fontSize: compact ? 31 : 35,
+                height: 1.15,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -1.1,
+                color: ink,
               ),
-              const SizedBox(height: 10),
-              Text(
-                'Dober dan! ✳',
-                style: TextStyle(
-                  fontSize: compact ? 31 : 35,
-                  height: 1.15,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -1.1,
-                  color: ink,
-                ),
-              ),
-              const SizedBox(height: 5),
-              Text(
-                'Majhni koraki, velike spremembe. Učenje naj teče v tvojem ritmu.',
-                style: TextStyle(fontSize: 14, color: muted),
-              ),
-              const SizedBox(height: 12),
-              const SizedBox(height: 22),
-              _DashboardPanel(
-                color: panel,
-                padding: EdgeInsets.all(compact ? 23 : 35),
-                child: Stack(
-                  children: [
-                    if (!compact)
-                      Positioned(
-                        right: -10,
-                        top: -48,
-                        child: SizedBox(
-                          width: 245,
-                          height: 245,
-                          child: CustomPaint(
-                            painter: _HourglassDecoration(
-                              line: dark
-                                  ? const Color(0xFF6E6051)
-                                  : const Color(0xFFE9DED2),
-                              accent: Theme.of(context).colorScheme.primary,
-                            ),
+            ),
+            const SizedBox(height: 5),
+            Text(
+              'Majhni koraki, velike spremembe. Učenje naj teče v tvojem ritmu.',
+              style: TextStyle(fontSize: 14, color: muted),
+            ),
+            const SizedBox(height: 12),
+            const SizedBox(height: 22),
+            _DashboardPanel(
+              color: panel,
+              padding: EdgeInsets.all(compact ? 23 : 35),
+              child: Stack(
+                children: [
+                  if (!compact)
+                    Positioned(
+                      right: -10,
+                      top: -48,
+                      child: SizedBox(
+                        width: 245,
+                        height: 245,
+                        child: CustomPaint(
+                          painter: _HourglassDecoration(
+                            line: dark
+                                ? const Color(0xFF6E6051)
+                                : const Color(0xFFE9DED2),
+                            accent: Theme.of(context).colorScheme.primary,
                           ),
                         ),
                       ),
-                    Padding(
-                      padding: EdgeInsets.only(right: compact ? 0 : 215),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: dark
-                                  ? const Color(0xFF364037)
-                                  : const Color(0xFFE9F0E7),
-                              borderRadius: BorderRadius.circular(22),
-                            ),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 13,
-                                vertical: 7,
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Icon(
-                                    Icons.eco_outlined,
-                                    size: 15,
-                                    color: StudyColors.sage,
-                                  ),
-                                  const SizedBox(width: 7),
-                                  Text(
-                                    'Čas zase in za znanje',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: dark
-                                          ? const Color(0xFFBDD4B5)
-                                          : const Color(0xFF60765A),
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 15),
-                          Text(
-                            'Tvoj fokus. Tvoj tempo.',
-                            style: TextStyle(
-                              fontSize: compact ? 24 : 27,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: -.8,
-                              color: ink,
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          Text(
-                            '»Uspeh je vsota majhnih prizadevanj, ki jih ponavljamo iz dneva v dan.«',
-                            style: TextStyle(
-                              color: muted,
-                              height: 1.5,
-                              fontSize: 13.5,
-                            ),
-                          ),
-                          const SizedBox(height: 24),
-                          FilledButton.icon(
-                            onPressed: openPomodoro,
-                            icon: const Icon(
-                              Icons.arrow_forward_rounded,
-                              size: 17,
-                            ),
-                            label: const Text('Začni fokusno sejo'),
-                            style: FilledButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 22,
-                                vertical: 18,
-                              ),
-                              textStyle: const TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
                     ),
-                  ],
-                ),
+                  Padding(
+                    padding: EdgeInsets.only(right: compact ? 0 : 215),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: dark
+                                ? const Color(0xFF364037)
+                                : const Color(0xFFE9F0E7),
+                            borderRadius: BorderRadius.circular(22),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 13,
+                              vertical: 7,
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  Icons.eco_outlined,
+                                  size: 15,
+                                  color: StudyColors.sage,
+                                ),
+                                const SizedBox(width: 7),
+                                Text(
+                                  'Čas zase in za znanje',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: dark
+                                        ? const Color(0xFFBDD4B5)
+                                        : const Color(0xFF60765A),
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 15),
+                        Text(
+                          'Tvoj fokus. Tvoj tempo.',
+                          style: TextStyle(
+                            fontSize: compact ? 24 : 27,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -.8,
+                            color: ink,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        Text(
+                          '»Uspeh je vsota majhnih prizadevanj, ki jih ponavljamo iz dneva v dan.«',
+                          style: TextStyle(
+                            color: muted,
+                            height: 1.5,
+                            fontSize: 13.5,
+                          ),
+                        ),
+                        const SizedBox(height: 24),
+                        FilledButton.icon(
+                          onPressed: openPomodoro,
+                          icon: const Icon(
+                            Icons.arrow_forward_rounded,
+                            size: 17,
+                          ),
+                          label: const Text('Začni fokusno sejo'),
+                          style: FilledButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 22,
+                              vertical: 18,
+                            ),
+                            textStyle: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 19),
-              if (compact) ...[
-                _MetricCard(
-                  title: 'Danes načrtovano',
-                  value: _duration(store.plannedMinutes),
-                  detail: '${store.tasks.length} učne naloge',
-                  background: panel,
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _MetricCard(
-                        title: 'Tvoj niz učenja',
-                        value: '${store.studyStreak} dni',
-                        detail: 'Zaključene fokusne seje',
-                        background: dark ? const Color(0xFF364037) : sageBg,
-                        icon: Icons.local_fire_department_outlined,
-                      ),
+            ),
+            const SizedBox(height: 19),
+            if (compact) ...[
+              _MetricCard(
+                title: 'Danes načrtovano',
+                value: _duration(plannedMinutes),
+                detail: _taskCount(tasks.length),
+                background: panel,
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: _MetricCard(
+                      title: 'Tvoj niz učenja',
+                      value: _days(stats.streak),
+                      detail: 'Zaključene fokusne seje',
+                      background: dark ? const Color(0xFF364037) : sageBg,
+                      icon: Icons.local_fire_department_outlined,
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: _MetricCard(
-                        title: 'Ta teden opravljeno',
-                        value: _duration(store.weeklyMinutes),
-                        detail: 'Zaključene fokusne seje',
-                        background: dark ? const Color(0xFF40362B) : honeyBg,
-                      ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: _MetricCard(
+                      title: 'Ta teden opravljeno',
+                      value: _duration(stats.weeklyMinutes),
+                      detail: 'Zaključene fokusne seje',
+                      background: dark ? const Color(0xFF40362B) : honeyBg,
                     ),
-                  ],
-                ),
-              ] else ...[
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: _MetricCard(
-                        title: 'Danes načrtovano',
-                        value: _duration(store.plannedMinutes),
-                        detail: '${store.tasks.length} učne naloge',
-                        background: panel,
-                      ),
+                  ),
+                ],
+              ),
+            ] else ...[
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: _MetricCard(
+                      title: 'Danes načrtovano',
+                      value: _duration(plannedMinutes),
+                      detail: _taskCount(tasks.length),
+                      background: panel,
                     ),
-                    const SizedBox(width: 17),
-                    Expanded(
-                      child: _MetricCard(
-                        title: 'Tvoj niz učenja',
-                        value: '${store.studyStreak} dni',
-                        detail: 'Zaključene fokusne seje',
-                        background: dark ? const Color(0xFF364037) : sageBg,
-                        icon: Icons.local_fire_department_outlined,
-                      ),
+                  ),
+                  const SizedBox(width: 17),
+                  Expanded(
+                    child: _MetricCard(
+                      title: 'Tvoj niz učenja',
+                      value: _days(stats.streak),
+                      detail: 'Zaključene fokusne seje',
+                      background: dark ? const Color(0xFF364037) : sageBg,
+                      icon: Icons.local_fire_department_outlined,
                     ),
-                    const SizedBox(width: 17),
-                    Expanded(
-                      child: _MetricCard(
-                        title: 'Ta teden opravljeno',
-                        value: _duration(store.weeklyMinutes),
-                        detail: 'Zaključene fokusne seje',
-                        background: dark ? const Color(0xFF40362B) : honeyBg,
-                      ),
+                  ),
+                  const SizedBox(width: 17),
+                  Expanded(
+                    child: _MetricCard(
+                      title: 'Ta teden opravljeno',
+                      value: _duration(stats.weeklyMinutes),
+                      detail: 'Zaključene fokusne seje',
+                      background: dark ? const Color(0xFF40362B) : honeyBg,
                     ),
-                  ],
-                ),
-              ],
-              const SizedBox(height: 19),
-              if (compact) ...[
-                _TodayTasks(store: store, openPlan: openPlan),
-                const SizedBox(height: 17),
-                const _SuggestionPanel(),
-              ] else
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      flex: 7,
-                      child: _TodayTasks(store: store, openPlan: openPlan),
-                    ),
-                    const SizedBox(width: 17),
-                    const Expanded(flex: 5, child: _SuggestionPanel()),
-                  ],
-                ),
+                  ),
+                ],
+              ),
             ],
-          );
-        },
-      ),
+            const SizedBox(height: 19),
+            if (compact) ...[
+              _TodayTasks(tasks: openTasks, openPlan: openPlan),
+              const SizedBox(height: 17),
+              const _SuggestionPanel(),
+            ] else
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    flex: 7,
+                    child: _TodayTasks(tasks: openTasks, openPlan: openPlan),
+                  ),
+                  const SizedBox(width: 17),
+                  const Expanded(flex: 5, child: _SuggestionPanel()),
+                ],
+              ),
+          ],
+        );
+      },
     );
   }
 }
+
+String _date(DateTime d) {
+  final local = d.toLocal();
+  return '${local.day}. ${local.month}.';
+}
+
+String _days(int n) => switch (n % 100) {
+  1 => '$n dan',
+  2 => '$n dneva',
+  3 || 4 => '$n dnevi',
+  _ => '$n dni',
+};
+
+String _taskCount(int n) => switch (n % 100) {
+  1 => '$n odprta naloga',
+  2 => '$n odprti nalogi',
+  3 || 4 => '$n odprte naloge',
+  _ => '$n odprtih nalog',
+};
 
 String _duration(int minutes) {
   final h = minutes ~/ 60;
@@ -363,13 +389,31 @@ class _MetricCard extends StatelessWidget {
   }
 }
 
-class _TodayTasks extends StatelessWidget {
-  final StudyStore store;
+class _TodayTasks extends ConsumerWidget {
+  final AsyncValue<List<OpenTask>> tasks;
   final VoidCallback? openPlan;
-  const _TodayTasks({required this.store, this.openPlan});
+  const _TodayTasks({required this.tasks, this.openPlan});
+
+  Future<void> _markDone(
+    BuildContext context,
+    WidgetRef ref,
+    OpenTask item,
+  ) async {
+    try {
+      await ref
+          .read(taskRepositoryProvider)
+          .setStatus(item.task.id, TaskStatus.done);
+      ref.invalidate(openTasksProvider);
+    } on DataException catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final items = tasks.value ?? const <OpenTask>[];
     final ink = Theme.of(context).colorScheme.onSurface;
     final muted = Theme.of(context).brightness == Brightness.dark
         ? const Color(0xFFBDB2A7)
@@ -406,12 +450,22 @@ class _TodayTasks extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
-          if (store.tasks.isEmpty)
+          if (tasks.isLoading && !tasks.hasValue)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 12),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else if (tasks.hasError && !tasks.hasValue)
             Text(
-              'Še ni načrtovanih nalog. Načrtovalnik bomo dodali v naslednji fazi.',
+              'Nalog ni bilo mogoče naložiti.',
+              style: TextStyle(color: muted, fontSize: 13, height: 1.5),
+            )
+          else if (items.isEmpty)
+            Text(
+              'Ni odprtih nalog. Dodaj jih pri predmetih.',
               style: TextStyle(color: muted, fontSize: 13, height: 1.5),
             ),
-          for (var i = 0; i < store.tasks.length; i++)
+          for (var i = 0; i < items.length; i++)
             Container(
               margin: const EdgeInsets.symmetric(vertical: 3),
               padding: const EdgeInsets.symmetric(vertical: 8),
@@ -427,8 +481,9 @@ class _TodayTasks extends StatelessWidget {
                     width: 35,
                     height: 38,
                     child: Checkbox(
-                      value: store.tasks[i].done,
-                      onChanged: (_) => store.toggleTask(i),
+                      value: false,
+                      semanticLabel: 'Označi kot opravljeno',
+                      onChanged: (_) => _markDone(context, ref, items[i]),
                     ),
                   ),
                   const SizedBox(width: 7),
@@ -453,20 +508,17 @@ class _TodayTasks extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          store.tasks[i].title,
+                          items[i].task.title,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontWeight: FontWeight.w700,
                             fontSize: 13,
-                            decoration: store.tasks[i].done
-                                ? TextDecoration.lineThrough
-                                : null,
                           ),
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          '${store.tasks[i].subject} · ${store.tasks[i].minutes} min',
+                          '${items[i].subjectName} · rok ${_date(items[i].task.dueAt)}',
                           style: TextStyle(color: muted, fontSize: 11.5),
                         ),
                       ],
@@ -486,7 +538,7 @@ class _TodayTasks extends StatelessWidget {
                         vertical: 7,
                       ),
                       child: Text(
-                        '${store.tasks[i].minutes} min',
+                        '${items[i].task.remainingMinutes} min',
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,

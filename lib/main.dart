@@ -1,13 +1,73 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'providers/data_providers.dart';
+import 'firebase_options.dart';
 import 'screens/dashboard_screen.dart';
 import 'screens/pomodoro_screen.dart';
-import 'services/study_store.dart';
+import 'screens/subjects_screen.dart';
+import 'services/database/app_database.dart';
+import 'widgets/account_button.dart';
+import 'widgets/account_data_gate.dart';
 import 'widgets/study_style.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const StudyFlowApp());
+  final firebaseReady = await _initFirebase();
+  try {
+    // Bazo odpremo pred zagonom, da jo imajo vsi zasloni takoj na voljo.
+    final db = await AppDatabase.open();
+    runApp(
+      ProviderScope(
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          firebaseReadyProvider.overrideWithValue(firebaseReady),
+        ],
+        child: const StudyFlowApp(),
+      ),
+    );
+  } catch (error) {
+    runApp(_DatabaseErrorApp(error: error));
+  }
+}
+
+/// Poveže aplikacijo s projektom Firebase. Aplikacija deluje tudi brez
+/// povezave (podatki so v SQLite), zato napaka tu ne ustavi zagona;
+/// nedosegljiva je le prijava.
+Future<bool> _initFirebase() async {
+  try {
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
+    return true;
+  } catch (error) {
+    debugPrint('Firebase ni na voljo: $error');
+    return false;
+  }
+}
+
+/// Prikaže se, če se lokalna baza ne odpre (npr. poln pomnilnik naprave).
+class _DatabaseErrorApp extends StatelessWidget {
+  final Object error;
+  const _DatabaseErrorApp({required this.error});
+
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    debugShowCheckedModeBanner: false,
+    home: Scaffold(
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text(
+            'Podatkov ni bilo mogoče naložiti. '
+            'Preveri prostor na napravi in ponovno zaženi aplikacijo.\n\n$error',
+            textAlign: TextAlign.center,
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 class StudyFlowApp extends StatefulWidget {
@@ -19,13 +79,12 @@ class StudyFlowApp extends StatefulWidget {
 
 class _StudyFlowAppState extends State<StudyFlowApp> {
   bool _dark = false;
-  final StudyStore _store = StudyStore();
   int _selected = 0;
 
   static const _labels = [
     'Pregled',
     'Učni načrt',
-    'Gradivo',
+    'Predmeti',
     'Pomodoro',
     'Kviz znanja',
     'Napredek',
@@ -41,17 +100,10 @@ class _StudyFlowAppState extends State<StudyFlowApp> {
     Icons.settings_outlined,
   ];
 
-  @override
-  void dispose() {
-    _store.dispose();
-    super.dispose();
-  }
-
   // IndexedStack ohrani State posameznih zavihkov tudi med navigacijo.
   // Pomodoro zato ne izgubi aktivnega časovnika, zvoka ali senzorja premikov.
   List<Widget> _tabBodies() => [
     DashboardScreen(
-      store: _store,
       openPomodoro: () => setState(() => _selected = 3),
       openPlan: () => setState(() => _selected = 1),
       isDark: _dark,
@@ -62,12 +114,8 @@ class _StudyFlowAppState extends State<StudyFlowApp> {
       icon: _icons[1],
       onBack: () => setState(() => _selected = 0),
     ),
-    _ComingSoon(
-      title: _labels[2],
-      icon: _icons[2],
-      onBack: () => setState(() => _selected = 0),
-    ),
-    PomodoroScreen(store: _store),
+    const SubjectsScreen(),
+    const PomodoroScreen(),
     _ComingSoon(
       title: _labels[4],
       icon: _icons[4],
@@ -92,95 +140,97 @@ class _StudyFlowAppState extends State<StudyFlowApp> {
     theme: studyTheme(Brightness.light),
     darkTheme: studyTheme(Brightness.dark),
     themeMode: _dark ? ThemeMode.dark : ThemeMode.light,
-    home: LayoutBuilder(
-      builder: (context, constraints) {
-        final desktop = constraints.maxWidth >= 1050;
-        return Scaffold(
-          body: SafeArea(
-            child: desktop
-                ? Row(
-                    children: [
-                      _Sidebar(
-                        selected: _selected,
-                        onSelect: (i) => setState(() => _selected = i),
-                        labels: _labels,
-                        icons: _icons,
-                      ),
-                      Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(35, 22, 37, 0),
-                          child: Column(
-                            children: [
-                              _TopToolbar(
-                                title: _labels[_selected],
-                                isDark: _dark,
-                                toggleTheme: () =>
-                                    setState(() => _dark = !_dark),
-                                compact: false,
-                              ),
-                              const SizedBox(height: 14),
-                              Expanded(
-                                child: IndexedStack(
-                                  index: _selected,
-                                  children: _tabBodies(),
+    home: AccountDataGate(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final desktop = constraints.maxWidth >= 1050;
+          return Scaffold(
+            body: SafeArea(
+              child: desktop
+                  ? Row(
+                      children: [
+                        _Sidebar(
+                          selected: _selected,
+                          onSelect: (i) => setState(() => _selected = i),
+                          labels: _labels,
+                          icons: _icons,
+                        ),
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(35, 22, 37, 0),
+                            child: Column(
+                              children: [
+                                _TopToolbar(
+                                  title: _labels[_selected],
+                                  isDark: _dark,
+                                  toggleTheme: () =>
+                                      setState(() => _dark = !_dark),
+                                  compact: false,
                                 ),
-                              ),
-                            ],
+                                const SizedBox(height: 14),
+                                Expanded(
+                                  child: IndexedStack(
+                                    index: _selected,
+                                    children: _tabBodies(),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
-                      ),
-                    ],
-                  )
-                : Column(
-                    children: [
-                      _TopToolbar(
-                        title: _labels[_selected],
-                        isDark: _dark,
-                        toggleTheme: () => setState(() => _dark = !_dark),
-                        compact: true,
-                      ),
-                      Expanded(
-                        child: IndexedStack(
-                          index: _selected,
-                          children: _tabBodies(),
+                      ],
+                    )
+                  : Column(
+                      children: [
+                        _TopToolbar(
+                          title: _labels[_selected],
+                          isDark: _dark,
+                          toggleTheme: () => setState(() => _dark = !_dark),
+                          compact: true,
                         ),
+                        Expanded(
+                          child: IndexedStack(
+                            index: _selected,
+                            children: _tabBodies(),
+                          ),
+                        ),
+                      ],
+                    ),
+            ),
+            bottomNavigationBar: desktop
+                ? null
+                : NavigationBar(
+                    height: 74,
+                    selectedIndex: _mobileIndex(_selected),
+                    onDestinationSelected: (i) =>
+                        setState(() => _selected = [0, 1, 2, 3, 5][i]),
+                    destinations: const [
+                      NavigationDestination(
+                        icon: Icon(Icons.home_outlined),
+                        selectedIcon: Icon(Icons.home_rounded),
+                        label: 'Danes',
+                      ),
+                      NavigationDestination(
+                        icon: Icon(Icons.calendar_today_outlined),
+                        label: 'Načrt',
+                      ),
+                      NavigationDestination(
+                        icon: Icon(Icons.book_outlined),
+                        label: 'Predmeti',
+                      ),
+                      NavigationDestination(
+                        icon: Icon(Icons.hourglass_bottom_outlined),
+                        label: 'Fokus',
+                      ),
+                      NavigationDestination(
+                        icon: Icon(Icons.bar_chart_outlined),
+                        label: 'Napredek',
                       ),
                     ],
                   ),
-          ),
-          bottomNavigationBar: desktop
-              ? null
-              : NavigationBar(
-                  height: 74,
-                  selectedIndex: _mobileIndex(_selected),
-                  onDestinationSelected: (i) =>
-                      setState(() => _selected = [0, 1, 2, 3, 5][i]),
-                  destinations: const [
-                    NavigationDestination(
-                      icon: Icon(Icons.home_outlined),
-                      selectedIcon: Icon(Icons.home_rounded),
-                      label: 'Danes',
-                    ),
-                    NavigationDestination(
-                      icon: Icon(Icons.calendar_today_outlined),
-                      label: 'Načrt',
-                    ),
-                    NavigationDestination(
-                      icon: Icon(Icons.book_outlined),
-                      label: 'Gradivo',
-                    ),
-                    NavigationDestination(
-                      icon: Icon(Icons.hourglass_bottom_outlined),
-                      label: 'Fokus',
-                    ),
-                    NavigationDestination(
-                      icon: Icon(Icons.bar_chart_outlined),
-                      label: 'Napredek',
-                    ),
-                  ],
-                ),
-        );
-      },
+          );
+        },
+      ),
     ),
   );
 
@@ -285,36 +335,7 @@ class _Sidebar extends StatelessWidget {
           const Spacer(),
           Divider(color: Theme.of(context).dividerColor.withValues(alpha: .35)),
           const SizedBox(height: 16),
-          Row(
-            children: [
-              const CircleAvatar(
-                radius: 21,
-                backgroundColor: Color(0xFFEADDCF),
-                child: Icon(
-                  Icons.person_outline_rounded,
-                  color: StudyColors.cocoa,
-                ),
-              ),
-              const SizedBox(width: 11),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Gostujoči način',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: Theme.of(context).colorScheme.onSurface,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  Text(
-                    'Prijava še ni na voljo',
-                    style: TextStyle(fontSize: 10.5, color: muted),
-                  ),
-                ],
-              ),
-            ],
-          ),
+          AccountSummary(muted: muted),
         ],
       ),
     );
@@ -394,17 +415,7 @@ class _TopToolbar extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 10),
-          const Tooltip(
-            message: 'Gostujoči način · prijava še ni na voljo',
-            child: CircleAvatar(
-              radius: 19,
-              backgroundColor: Color(0xFFE9DED1),
-              child: Icon(
-                Icons.person_outline_rounded,
-                color: StudyColors.cocoa,
-              ),
-            ),
-          ),
+          const AccountButton(),
         ],
       ),
     );
