@@ -53,6 +53,17 @@ void main() {
     }
   }
 
+  /// Čaka, dokler pogoj ne velja, največ 5 sekund. Fiksen čas čakanja
+  /// na počasnem strežniku GitHub Actions ni vedno dovolj.
+  Future<void> waitUntil(bool Function() condition) async {
+    final deadline = DateTime.now().add(const Duration(seconds: 5));
+    while (!condition() && DateTime.now().isBefore(deadline)) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+  }
+
+  SyncStatus current() => container.read(syncControllerProvider);
+
   Future<void> login() async {
     container.listen(syncControllerProvider, (_, _) {});
     container.read(activeUserProvider.notifier).set('ana');
@@ -71,8 +82,9 @@ void main() {
     online.add(true);
     await addSubject('Matematika');
     await login();
+    await waitUntil(() => current().lastSyncedAt != null);
 
-    final status = container.read(syncControllerProvider);
+    final status = current();
     expect(status.phase, SyncPhase.idle);
     expect(status.pending, 0);
     expect(status.lastSyncedAt, isNotNull);
@@ -83,17 +95,20 @@ void main() {
     online.add(false);
     await addSubject('Matematika');
     await login();
+    await waitUntil(() => current().phase == SyncPhase.offline);
 
-    var status = container.read(syncControllerProvider);
+    var status = current();
     expect(status.phase, SyncPhase.offline);
     expect(status.pending, 1);
     expect(status.message, contains('Ni povezave'));
     expect(remote.docs('ana', 'subjects'), isEmpty);
 
     online.add(true);
-    await settle();
+    await waitUntil(
+      () => current().phase == SyncPhase.idle && current().pending == 0,
+    );
 
-    status = container.read(syncControllerProvider);
+    status = current();
     expect(status.phase, SyncPhase.idle);
     expect(status.pending, 0);
     expect(remote.docs('ana', 'subjects'), hasLength(1));
@@ -104,8 +119,9 @@ void main() {
     remote.offline = true;
     await addSubject('Matematika');
     await login();
+    await waitUntil(() => current().phase == SyncPhase.offline);
 
-    final status = container.read(syncControllerProvider);
+    final status = current();
     expect(status.phase, SyncPhase.offline);
     expect(status.message, isNotNull);
     expect(status.pending, 1);
@@ -122,7 +138,9 @@ void main() {
     addTearDown(noFirebase.dispose);
     noFirebase.listen(syncControllerProvider, (_, _) {});
     noFirebase.read(activeUserProvider.notifier).set('ana');
-    await settle();
+    await waitUntil(
+      () => noFirebase.read(syncControllerProvider).phase == SyncPhase.error,
+    );
 
     final status = noFirebase.read(syncControllerProvider);
     expect(status.phase, SyncPhase.error);
