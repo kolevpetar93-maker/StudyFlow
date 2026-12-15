@@ -43,5 +43,5 @@ jobs:
         run: dart format --output=none --set-exit-if-changed lib test
       - name: Analyze Dart code
         run: flutter analyze --no-pub
-      - name: Check empty app startup
+      - name: Run tests
         run: flutter test --no-pub
