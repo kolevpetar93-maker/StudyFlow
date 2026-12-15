@@ -8,6 +8,8 @@ import 'firebase_options.dart';
 import 'screens/dashboard_screen.dart';
 import 'screens/calendar_screen.dart';
 import 'screens/profile_screen.dart';
+import 'screens/quiz_screen.dart';
+import 'screens/progress_screen.dart';
 import 'screens/pomodoro_screen.dart';
 import 'screens/subjects_screen.dart';
 import 'services/database/app_database.dart';
@@ -136,16 +138,8 @@ class _StudyFlowAppState extends State<StudyFlowApp> {
     ),
     const SubjectsScreen(),
     Consumer(builder: (_, ref, _) => PomodoroScreen(key: ref.watch(_timerKey))),
-    _ComingSoon(
-      title: _labels[4],
-      icon: _icons[4],
-      onBack: () => setState(() => _selected = 0),
-    ),
-    _ComingSoon(
-      title: _labels[5],
-      icon: _icons[5],
-      onBack: () => setState(() => _selected = 0),
-    ),
+    const PracticeQuiz(),
+    const ProgressScreen(),
     const ProfileScreen(),
   ];
 
@@ -471,42 +465,6 @@ class _ToolbarIcon extends StatelessWidget {
       tooltip: tooltip,
       icon: Icon(icon, size: 20),
       color: Theme.of(context).colorScheme.onSurface,
-    ),
-  );
-}
-
-class _ComingSoon extends StatelessWidget {
-  final String title;
-  final IconData icon;
-  final VoidCallback onBack;
-  const _ComingSoon({
-    required this.title,
-    required this.icon,
-    required this.onBack,
-  });
-
-  @override
-  Widget build(BuildContext context) => Center(
-    child: Padding(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 46, color: Theme.of(context).colorScheme.primary),
-          const SizedBox(height: 13),
-          Text(
-            title,
-            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 25),
-          ),
-          const SizedBox(height: 8),
-          const Text('Ta zaslon bomo dodali v naslednji fazi projekta.'),
-          const SizedBox(height: 20),
-          FilledButton(
-            onPressed: onBack,
-            child: const Text('Nazaj na pregled'),
-          ),
-        ],
-      ),
     ),
   );
 }

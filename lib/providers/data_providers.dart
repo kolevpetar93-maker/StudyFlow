@@ -82,16 +82,13 @@ final sessionRepositoryProvider = Provider<SessionRepository>(
   ),
 );
 
-/// Statistika iz opravljenih sej zadnjega leta (dovolj za učni niz).
+/// Statistika vseh zaključenih sej aktivnega uporabnika.
 /// Po shranjeni seji pokličemo `ref.invalidate(studyStatsProvider)`.
 final studyStatsProvider = FutureProvider<StudyStats>((ref) async {
   final now = ref.watch(clockProvider)();
   final sessions = await ref
       .watch(sessionRepositoryProvider)
-      .getCompleted(
-        ref.watch(currentUserIdProvider),
-        since: now.subtract(const Duration(days: 366)),
-      );
+      .getCompleted(ref.watch(currentUserIdProvider), since: DateTime.utc(1));
   return StudyStats.fromSessions(sessions, now);
 });
 
