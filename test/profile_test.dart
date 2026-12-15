@@ -51,7 +51,7 @@ void main() {
       await enter('42');
       expect(store.saved?.remindersEnabled, isFalse);
       expect(store.saved?.focusMinutes, 42);
-      await tester.pageBack();
+      await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Fokus'));
       await tester.pumpAndSettle();
