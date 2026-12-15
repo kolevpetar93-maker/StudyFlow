@@ -5,6 +5,8 @@ import 'package:studyflow/models/study_stats.dart';
 import 'package:studyflow/providers/data_providers.dart';
 import 'package:studyflow/providers/sync_providers.dart';
 
+import 'package:studyflow/providers/calendar_provider.dart';
+
 import 'fake_auth_service.dart';
 import 'fake_subject_repository.dart';
 import 'fake_user_repository.dart';
@@ -13,6 +15,7 @@ import 'fake_user_repository.dart';
 /// vrednostmi oziroma s predmeti v pomnilniku, ker prava SQLite baza ne
 /// deluje v lažnem času widget testov.
 Widget testApp({
+  CalendarStore? calendar,
   StudyStats stats = StudyStats.empty,
   List<OpenTask> tasks = const [],
   FakeSubjectRepository? subjects,
@@ -20,6 +23,10 @@ Widget testApp({
   FakeUserRepository? users,
 }) => ProviderScope(
   overrides: [
+    if (calendar != null)
+      calendarStoreProvider.overrideWithValue(calendar)
+    else
+      weekProvider.overrideWith((ref, monday) async => []),
     studyStatsProvider.overrideWith((ref) async => stats),
     openTasksProvider.overrideWith((ref) async => tasks),
     subjectRepositoryProvider.overrideWithValue(

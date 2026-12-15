@@ -1,10 +1,12 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'providers/data_providers.dart';
 import 'firebase_options.dart';
 import 'screens/dashboard_screen.dart';
+import 'screens/calendar_screen.dart';
 import 'screens/pomodoro_screen.dart';
 import 'screens/subjects_screen.dart';
 import 'services/database/app_database.dart';
@@ -70,6 +72,11 @@ class _DatabaseErrorApp extends StatelessWidget {
   );
 }
 
+final _timerKey = Provider((ref) {
+  ref.watch(currentUserIdProvider);
+  return GlobalKey<PomodoroScreenState>();
+});
+
 class StudyFlowApp extends StatefulWidget {
   const StudyFlowApp({super.key});
 
@@ -109,13 +116,25 @@ class _StudyFlowAppState extends State<StudyFlowApp> {
       isDark: _dark,
       toggleTheme: () => setState(() => _dark = !_dark),
     ),
-    _ComingSoon(
-      title: _labels[1],
-      icon: _icons[1],
-      onBack: () => setState(() => _selected = 0),
+    Consumer(
+      builder: (context, ref, _) => CalendarScreen(
+        openFocus: (plan) {
+          if (ref.read(_timerKey).currentState?.selectPlan(plan) == true) {
+            setState(() => _selected = 3);
+          } else {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text(
+                  'Najprej zaključi ali ponastavi trenutni interval.',
+                ),
+              ),
+            );
+          }
+        },
+      ),
     ),
     const SubjectsScreen(),
-    const PomodoroScreen(),
+    Consumer(builder: (_, ref, _) => PomodoroScreen(key: ref.watch(_timerKey))),
     _ComingSoon(
       title: _labels[4],
       icon: _icons[4],
@@ -136,6 +155,9 @@ class _StudyFlowAppState extends State<StudyFlowApp> {
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: 'StudyFlow',
+    locale: const Locale('sl'),
+    supportedLocales: const [Locale('sl')],
+    localizationsDelegates: GlobalMaterialLocalizations.delegates,
     debugShowCheckedModeBanner: false,
     theme: studyTheme(Brightness.light),
     darkTheme: studyTheme(Brightness.dark),
@@ -376,12 +398,18 @@ class _TopToolbar extends StatelessWidget {
               color: Theme.of(context).colorScheme.primary,
             ),
             const SizedBox(width: 8),
-            Text(
-              'StudyFlow',
-              style: TextStyle(
-                color: foreground,
-                fontWeight: FontWeight.w800,
-                fontSize: 19,
+            Expanded(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  'StudyFlow',
+                  style: TextStyle(
+                    color: foreground,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 19,
+                  ),
+                ),
               ),
             ),
           ] else ...[
@@ -400,7 +428,7 @@ class _TopToolbar extends StatelessWidget {
               ),
             ),
           ],
-          const Spacer(),
+          if (!compact) const Spacer(),
           _ToolbarIcon(
             icon: isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
             tooltip: 'Spremeni temo',

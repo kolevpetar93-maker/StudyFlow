@@ -106,12 +106,20 @@ class OpenTask {
 final openTasksProvider = FutureProvider<List<OpenTask>>((ref) async {
   // Vse odvisnosti preberemo pred prvim await.
   final userId = ref.watch(currentUserIdProvider);
+  final now = ref.watch(clockProvider)().toLocal();
   final subjectRepo = ref.watch(subjectRepositoryProvider);
   final taskRepo = ref.watch(taskRepositoryProvider);
   final subjects = await subjectRepo.getSubjects(userId);
   final names = {for (final s in subjects) s.id: s.name};
   final tasks = await taskRepo.getOpenTasks(userId);
-  return [for (final t in tasks) OpenTask(t, names[t.subjectId] ?? '')];
+  final start = DateTime(now.year, now.month, now.day);
+  final tomorrow = DateTime(now.year, now.month, now.day + 1);
+  return [
+    for (final t in tasks)
+      if (!t.id.startsWith('plan-') ||
+          (t.dueAt.isAfter(start) && !t.dueAt.isAfter(tomorrow)))
+        OpenTask(t, names[t.subjectId] ?? ''),
+  ];
 });
 
 /// Predmeti trenutnega uporabnika (brez arhiviranih), urejeni po imenu.

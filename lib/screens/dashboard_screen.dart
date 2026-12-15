@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/models.dart';
 import '../models/study_stats.dart';
 import '../providers/data_providers.dart';
+import '../providers/calendar_provider.dart';
 import '../services/database/data_exception.dart';
 import '../widgets/study_style.dart';
 
@@ -127,14 +128,16 @@ class DashboardScreen extends ConsumerWidget {
                                   color: StudyColors.sage,
                                 ),
                                 const SizedBox(width: 7),
-                                Text(
-                                  'Čas zase in za znanje',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: dark
-                                        ? const Color(0xFFBDD4B5)
-                                        : const Color(0xFF60765A),
-                                    fontWeight: FontWeight.w700,
+                                Flexible(
+                                  child: Text(
+                                    'Čas zase in za znanje',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: dark
+                                          ? const Color(0xFFBDD4B5)
+                                          : const Color(0xFF60765A),
+                                      fontWeight: FontWeight.w700,
+                                    ),
                                   ),
                                 ),
                               ],
@@ -400,10 +403,20 @@ class _TodayTasks extends ConsumerWidget {
     OpenTask item,
   ) async {
     try {
-      await ref
-          .read(taskRepositoryProvider)
-          .setStatus(item.task.id, TaskStatus.done);
-      ref.invalidate(openTasksProvider);
+      if (item.task.id.startsWith('plan-')) {
+        final user = ref.read(currentUserIdProvider);
+        await ref
+            .read(calendarStoreProvider)
+            .finish(user, item.task.id.substring(5));
+        if (!context.mounted) return;
+        ref.invalidate(weekProvider);
+        ref.invalidate(studyStatsProvider);
+      } else {
+        await ref
+            .read(taskRepositoryProvider)
+            .setStatus(item.task.id, TaskStatus.done);
+      }
+      if (context.mounted) ref.invalidate(openTasksProvider);
     } on DataException catch (e) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context)

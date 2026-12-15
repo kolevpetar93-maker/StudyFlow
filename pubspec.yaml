@@ -9,6 +9,9 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  intl: 0.20.3
   audioplayers: 6.8.1
   sensors_plus: 7.1.1
   sqflite: ^2.4.7
