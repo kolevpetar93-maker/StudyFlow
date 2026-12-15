@@ -1,13 +1,49 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'providers/data_providers.dart';
 import 'screens/dashboard_screen.dart';
 import 'screens/pomodoro_screen.dart';
-import 'services/study_store.dart';
+import 'services/database/app_database.dart';
 import 'widgets/study_style.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const StudyFlowApp());
+  try {
+    // Bazo odpremo pred zagonom, da jo imajo vsi zasloni takoj na voljo.
+    final db = await AppDatabase.open();
+    runApp(
+      ProviderScope(
+        overrides: [databaseProvider.overrideWithValue(db)],
+        child: const StudyFlowApp(),
+      ),
+    );
+  } catch (error) {
+    runApp(_DatabaseErrorApp(error: error));
+  }
+}
+
+/// Prikaže se, če se lokalna baza ne odpre (npr. poln pomnilnik naprave).
+class _DatabaseErrorApp extends StatelessWidget {
+  final Object error;
+  const _DatabaseErrorApp({required this.error});
+
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    debugShowCheckedModeBanner: false,
+    home: Scaffold(
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text(
+            'Podatkov ni bilo mogoče naložiti. '
+            'Preveri prostor na napravi in ponovno zaženi aplikacijo.\n\n$error',
+            textAlign: TextAlign.center,
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 class StudyFlowApp extends StatefulWidget {
@@ -19,7 +55,6 @@ class StudyFlowApp extends StatefulWidget {
 
 class _StudyFlowAppState extends State<StudyFlowApp> {
   bool _dark = false;
-  final StudyStore _store = StudyStore();
   int _selected = 0;
 
   static const _labels = [
@@ -41,17 +76,10 @@ class _StudyFlowAppState extends State<StudyFlowApp> {
     Icons.settings_outlined,
   ];
 
-  @override
-  void dispose() {
-    _store.dispose();
-    super.dispose();
-  }
-
   // IndexedStack ohrani State posameznih zavihkov tudi med navigacijo.
   // Pomodoro zato ne izgubi aktivnega časovnika, zvoka ali senzorja premikov.
   List<Widget> _tabBodies() => [
     DashboardScreen(
-      store: _store,
       openPomodoro: () => setState(() => _selected = 3),
       openPlan: () => setState(() => _selected = 1),
       isDark: _dark,
@@ -67,7 +95,7 @@ class _StudyFlowAppState extends State<StudyFlowApp> {
       icon: _icons[2],
       onBack: () => setState(() => _selected = 0),
     ),
-    PomodoroScreen(store: _store),
+    const PomodoroScreen(),
     _ComingSoon(
       title: _labels[4],
       icon: _icons[4],

@@ -2,21 +2,21 @@ import 'dart:async';
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../models/study_session.dart';
+import '../providers/data_providers.dart';
 import '../services/ambient_audio_service.dart';
+import '../services/database/data_exception.dart';
 import '../services/movement_service.dart';
-import '../services/study_store.dart';
 import '../widgets/study_style.dart';
 
-class PomodoroScreen extends StatefulWidget {
-  final StudyStore store;
-  const PomodoroScreen({super.key, required this.store});
+class PomodoroScreen extends ConsumerStatefulWidget {
+  const PomodoroScreen({super.key});
   @override
-  State<PomodoroScreen> createState() => _PomodoroScreenState();
+  ConsumerState<PomodoroScreen> createState() => _PomodoroScreenState();
 }
 
-class _PomodoroScreenState extends State<PomodoroScreen>
+class _PomodoroScreenState extends ConsumerState<PomodoroScreen>
     with WidgetsBindingObserver, SingleTickerProviderStateMixin {
   final AmbientAudioService _audio = AmbientAudioService();
   final MovementService _motion = MovementService();
@@ -301,16 +301,7 @@ class _PomodoroScreenState extends State<PomodoroScreen>
     final moves = _movements;
     _stop();
     _resetCheckInHistory();
-    if (completedFocus) {
-      widget.store.completeSession(
-        StudySession(
-          subject: _subject.trim().isEmpty ? 'Splošno učenje' : _subject.trim(),
-          completedAt: DateTime.now(),
-          focusMinutes: _focusMinutes,
-          movementCount: moves,
-        ),
-      );
-    }
+    if (completedFocus) unawaited(_saveSession(_focusMinutes));
     setState(() {
       _break = completedFocus;
       if (!completedFocus) _cycle = _cycle == 4 ? 1 : _cycle + 1;
@@ -346,6 +337,26 @@ class _PomodoroScreenState extends State<PomodoroScreen>
     );
   }
 
+  /// Shrani zaključeno fokusno sejo v bazo in osveži statistiko.
+  Future<void> _saveSession(int minutes) async {
+    final now = ref.read(clockProvider)();
+    try {
+      await ref
+          .read(sessionRepositoryProvider)
+          .recordCompleted(
+            userId: ref.read(currentUserIdProvider),
+            start: now.subtract(Duration(minutes: minutes)),
+            activeMinutes: minutes,
+          );
+      ref.invalidate(studyStatsProvider);
+    } on DataException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Seje ni bilo mogoče shraniti. ${e.message}')),
+      );
+    }
+  }
+
   void _reset() {
     _stop();
     _resetCheckInHistory();
@@ -358,59 +369,16 @@ class _PomodoroScreenState extends State<PomodoroScreen>
   }
 
   Future<void> _showCustomDuration() async {
-    final focusCtrl = TextEditingController(text: '$_focusMinutes');
-    final breakCtrl = TextEditingController(text: '$_breakMinutes');
+    // Dialog ima svoje kontrolerje besedila, ki jih sprosti šele, ko se
+    // dialog res odstrani (po animaciji zapiranja). Prej so se sprostili
+    // takoj po zaprtju in aplikacija se je sesula.
     final result = await showDialog<(int, int)>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Moj ritem'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: focusCtrl,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Učenje (min)'),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: breakCtrl,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Odmor (min)'),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Prekliči'),
-          ),
-          FilledButton(
-            onPressed: () {
-              final focus = int.tryParse(focusCtrl.text);
-              final rest = int.tryParse(breakCtrl.text);
-              if (focus == null ||
-                  rest == null ||
-                  focus < 1 ||
-                  focus > 180 ||
-                  rest < 1 ||
-                  rest > 60) {
-                ScaffoldMessenger.of(ctx).showSnackBar(
-                  const SnackBar(
-                    content: Text('Učenje 1–180 min, odmor 1–60 min.'),
-                  ),
-                );
-                return;
-              }
-              Navigator.pop(ctx, (focus, rest));
-            },
-            child: const Text('Shrani'),
-          ),
-        ],
+      builder: (ctx) => _CustomDurationDialog(
+        focusMinutes: _focusMinutes,
+        breakMinutes: _breakMinutes,
       ),
     );
-    focusCtrl.dispose();
-    breakCtrl.dispose();
     if (result == null || !mounted) return;
     _stop();
     _resetCheckInHistory();
@@ -1037,41 +1005,44 @@ class _PomodoroScreenState extends State<PomodoroScreen>
           const SizedBox(height: 21),
           Divider(color: border),
           const SizedBox(height: 19),
-          AnimatedBuilder(
-            animation: widget.store,
-            builder: (context, child) => Column(
-              children: [
-                Row(
-                  children: [
-                    Text(
-                      'Danes opravljeno',
-                      style: TextStyle(color: muted, fontSize: 12),
-                    ),
-                    const Spacer(),
-                    Text(
-                      '${widget.store.todayMinutes ~/ 60} h ${widget.store.todayMinutes % 60} min',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w800,
-                        color: cs.onSurface,
-                        fontSize: 13,
+          Consumer(
+            builder: (context, ref, child) {
+              final todayMinutes =
+                  ref.watch(studyStatsProvider).value?.todayMinutes ?? 0;
+              return Column(
+                children: [
+                  Row(
+                    children: [
+                      Text(
+                        'Danes opravljeno',
+                        style: TextStyle(color: muted, fontSize: 12),
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 13),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(99),
-                  child: LinearProgressIndicator(
-                    minHeight: 8,
-                    value: (widget.store.todayMinutes / 150).clamp(0.0, 1.0),
-                    color: StudyColors.sage,
-                    backgroundColor: dark
-                        ? const Color(0xFF4E453D)
-                        : const Color(0xFFECE8E2),
+                      const Spacer(),
+                      Text(
+                        '${todayMinutes ~/ 60} h ${todayMinutes % 60} min',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          color: cs.onSurface,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-              ],
-            ),
+                  const SizedBox(height: 13),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(99),
+                    child: LinearProgressIndicator(
+                      minHeight: 8,
+                      value: (todayMinutes / 150).clamp(0.0, 1.0),
+                      color: StudyColors.sage,
+                      backgroundColor: dark
+                          ? const Color(0xFF4E453D)
+                          : const Color(0xFFECE8E2),
+                    ),
+                  ),
+                ],
+              );
+            },
           ),
           const SizedBox(height: 22),
           Row(
@@ -1585,4 +1556,74 @@ class _GlassHourglassPainter extends CustomPainter {
       old.flowing != flowing ||
       old.dark != dark ||
       old.tick != tick;
+}
+
+/// Dialog »Moj ritem« za poljubno trajanje učenja in odmora.
+class _CustomDurationDialog extends StatefulWidget {
+  final int focusMinutes;
+  final int breakMinutes;
+  const _CustomDurationDialog({
+    required this.focusMinutes,
+    required this.breakMinutes,
+  });
+
+  @override
+  State<_CustomDurationDialog> createState() => _CustomDurationDialogState();
+}
+
+class _CustomDurationDialogState extends State<_CustomDurationDialog> {
+  late final _focusCtrl = TextEditingController(text: '${widget.focusMinutes}');
+  late final _breakCtrl = TextEditingController(text: '${widget.breakMinutes}');
+
+  @override
+  void dispose() {
+    _focusCtrl.dispose();
+    _breakCtrl.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    final focus = int.tryParse(_focusCtrl.text);
+    final rest = int.tryParse(_breakCtrl.text);
+    if (focus == null ||
+        rest == null ||
+        focus < 1 ||
+        focus > 180 ||
+        rest < 1 ||
+        rest > 60) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Učenje 1–180 min, odmor 1–60 min.')),
+      );
+      return;
+    }
+    Navigator.pop(context, (focus, rest));
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Moj ritem'),
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        TextField(
+          controller: _focusCtrl,
+          keyboardType: TextInputType.number,
+          decoration: const InputDecoration(labelText: 'Učenje (min)'),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _breakCtrl,
+          keyboardType: TextInputType.number,
+          decoration: const InputDecoration(labelText: 'Odmor (min)'),
+        ),
+      ],
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Prekliči'),
+      ),
+      FilledButton(onPressed: _save, child: const Text('Shrani')),
+    ],
+  );
 }

@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:studyflow/main.dart';
+
+import 'helpers/test_app.dart';
 
 void main() {
   testWidgets('StudyFlow launches successfully', (WidgetTester tester) async {
-    await tester.pumpWidget(const StudyFlowApp());
+    await tester.pumpWidget(testApp());
     await tester.pump();
 
     expect(find.text('StudyFlow'), findsWidgets);
@@ -12,7 +13,7 @@ void main() {
   });
 
   testWidgets('User can navigate to Pomodoro', (WidgetTester tester) async {
-    await tester.pumpWidget(const StudyFlowApp());
+    await tester.pumpWidget(testApp());
     await tester.pump();
 
     // Open the Pomodoro screen using the mobile navigation bar.
@@ -26,7 +27,7 @@ void main() {
   testWidgets('Pomodoro stays active when switching tabs', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(const StudyFlowApp());
+    await tester.pumpWidget(testApp());
     await tester.pump();
 
     await tester.tap(find.text('Fokus'));
@@ -58,7 +59,7 @@ void main() {
   testWidgets('Guest mode is explicit and no demo statistics are shown', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(const StudyFlowApp());
+    await tester.pumpWidget(testApp());
     await tester.pump();
     // On mobile, guest mode is indicated by the profile icon's Tooltip.
     // The full 'Gostujoči način' label is shown in the desktop sidebar.
@@ -77,7 +78,7 @@ void main() {
   testWidgets('User can enter a custom study subject', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(const StudyFlowApp());
+    await tester.pumpWidget(testApp());
     await tester.pump();
     await tester.tap(find.text('Fokus'));
     await tester.pump();
