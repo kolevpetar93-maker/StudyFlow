@@ -45,3 +45,52 @@ jobs:
         run: flutter analyze --no-pub
       - name: Run tests
         run: flutter test --no-pub
+
+  # Gradnja APK teče le ob pushu na main in ob ročnem zagonu (Actions → Run
+  # workflow), da ne podaljša preverjanj na vsaki veji in v vsakem PR.
+  build-apk:
+    name: Build Android APK
+    needs: flutter
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Set up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.7'
+          channel: stable
+          cache: true
+      - name: Resolve dependencies
+        run: flutter pub get --enforce-lockfile
+      - name: Create Firebase options
+        env:
+          FIREBASE_OPTIONS_DART: ${{ secrets.FIREBASE_OPTIONS_DART }}
+        run: |
+          if [ -n "$FIREBASE_OPTIONS_DART" ]; then
+            printf '%s' "$FIREBASE_OPTIONS_DART" | base64 --decode > lib/firebase_options.dart
+            echo "Firebase options created from secret."
+          else
+            cp tool/firebase_options_placeholder.dart lib/firebase_options.dart
+            echo "::warning::FIREBASE_OPTIONS_DART is not set; using placeholder."
+          fi
+      - name: Build debug APK
+        run: flutter build apk --debug --no-pub
+      - name: Upload APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: studyflow-debug-apk
+          path: build/app/outputs/flutter-apk/app-debug.apk
+          retention-days: 14
+          if-no-files-found: error
