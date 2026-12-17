@@ -1,0 +1,157 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../models/subject.dart';
+import '../providers/data_providers.dart';
+import '../services/database/material_repository.dart';
+
+final materialRepositoryProvider = Provider(
+  (ref) => MaterialRepository(
+    ref.watch(databaseProvider),
+    ref.watch(currentUserIdProvider),
+  ),
+);
+
+final materialsProvider = FutureProvider.autoDispose((ref) {
+  ref.watch(subjectsProvider);
+  return ref.watch(materialRepositoryProvider).list();
+});
+
+void openMaterials(BuildContext context) =>
+    Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => const MaterialsScreen()));
+
+class MaterialsScreen extends ConsumerWidget {
+  const MaterialsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final subjects = ref.watch(subjectsProvider);
+    final notes = ref.watch(materialsProvider);
+    final colors = Theme.of(context).colorScheme;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Učna gradiva')),
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 720),
+            child: Builder(
+              builder: (context) {
+                if (subjects.hasError || notes.hasError) {
+                  return Center(
+                    child: TextButton.icon(
+                      onPressed: () {
+                        ref.invalidate(subjectsProvider);
+                        ref.invalidate(materialsProvider);
+                      },
+                      icon: const Icon(Icons.refresh),
+                      label: const Text('Nalaganje ni uspelo. Poskusi znova.'),
+                    ),
+                  );
+                }
+                if (subjects.isLoading || notes.isLoading) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                final all = notes.requireValue;
+                final items = subjects.requireValue;
+                return ListView(
+                  padding: const EdgeInsets.all(18),
+                  children: [
+                    Card(
+                      color: colors.primaryContainer,
+                      child: Padding(
+                        padding: const EdgeInsets.all(20),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(
+                              Icons.auto_stories_outlined,
+                              color: colors.onPrimaryContainer,
+                              size: 32,
+                            ),
+                            const SizedBox(height: 12),
+                            Text(
+                              'Moja knjižnica',
+                              style: Theme.of(context).textTheme.headlineSmall
+                                  ?.copyWith(
+                                    color: colors.onPrimaryContainer,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              items.isEmpty
+                                  ? 'Najprej dodaj predmet na zavihku Predmeti.'
+                                  : 'Gradiva so razvrščena po predmetih. Gradiva ostanejo na tej napravi.',
+                              style: TextStyle(
+                                color: colors.onPrimaryContainer,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    for (final subject in items)
+                      _SubjectNotes(
+                        key: ValueKey(subject.id),
+                        subject: subject,
+                        notes: all
+                            .where((n) => n.subjectId == subject.id)
+                            .toList(),
+                      ),
+                    const SizedBox(height: 16),
+                    const ListTile(
+                      leading: Icon(Icons.auto_awesome_outlined),
+                      title: Text('Analiza z umetno inteligenco'),
+                      subtitle: Text(
+                        'Še ni na voljo. Vsebina se ne pošilja v analizo.',
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SubjectNotes extends ConsumerWidget {
+  final Subject subject;
+  final List<StudyNote> notes;
+  const _SubjectNotes({super.key, required this.subject, required this.notes});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Card(
+    child: Padding(
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.folder_outlined, color: Color(subject.color)),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  subject.name,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
+              Text('${notes.length}'),
+            ],
+          ),
+          if (notes.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 12),
+              child: Text('Še ni gradiv.'),
+            ),
+          for (final note in notes) ListTile(title: Text(note.title)),
+        ],
+      ),
+    ),
+  );
+}

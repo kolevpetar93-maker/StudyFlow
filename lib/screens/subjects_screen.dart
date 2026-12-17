@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'materials_screen.dart';
 import '../models/models.dart';
 import '../providers/data_providers.dart';
 import '../services/database/data_exception.dart';
@@ -83,6 +84,12 @@ class SubjectsScreen extends ConsumerWidget {
           style: TextStyle(fontSize: 14, color: muted, height: 1.4),
         ),
         const SizedBox(height: 22),
+        OutlinedButton.icon(
+          onPressed: () => openMaterials(context),
+          icon: const Icon(Icons.auto_stories_outlined),
+          label: const Text('Učna gradiva'),
+        ),
+        const SizedBox(height: 12),
         ...switch (subjects) {
           AsyncValue(:final value?) when value.isEmpty => [
             _EmptyState(muted: muted),
