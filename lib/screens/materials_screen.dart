@@ -82,7 +82,7 @@ class MaterialsScreen extends ConsumerWidget {
                             Text(
                               items.isEmpty
                                   ? 'Najprej dodaj predmet na zavihku Predmeti.'
-                                  : 'Gradiva so razvrščena po predmetih. Gradiva ostanejo na tej napravi.',
+                                  : 'Izberi predmet in dodaj zapiske ali povezavo. Gradiva ostanejo na tej napravi.',
                               style: TextStyle(
                                 color: colors.onPrimaryContainer,
                               ),
@@ -150,8 +150,95 @@ class _SubjectNotes extends ConsumerWidget {
               child: Text('Še ni gradiv.'),
             ),
           for (final note in notes) ListTile(title: Text(note.title)),
+          OutlinedButton.icon(
+            onPressed: () => showDialog<void>(
+              context: context,
+              builder: (_) => _AddNote(subject),
+            ),
+            icon: const Icon(Icons.add),
+            label: const Text('Dodaj zapisek'),
+          ),
         ],
       ),
     ),
+  );
+}
+
+class _AddNote extends ConsumerStatefulWidget {
+  final Subject subject;
+  const _AddNote(this.subject);
+  @override
+  ConsumerState<_AddNote> createState() => _AddNoteState();
+}
+
+class _AddNoteState extends ConsumerState<_AddNote> {
+  final form = GlobalKey<FormState>();
+  String title = '', body = '';
+  bool saving = false;
+  String? error;
+  Future<void> save() async {
+    if (saving || !form.currentState!.validate()) return;
+    setState(() {
+      saving = true;
+      error = null;
+    });
+    try {
+      await ref
+          .read(materialRepositoryProvider)
+          .add(widget.subject.id, title, body);
+      if (!mounted) return;
+      ref.invalidate(materialsProvider);
+      Navigator.pop(context);
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          saving = false;
+          error = 'Shranjevanje ni uspelo. Preveri predmet in poskusi znova.';
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    scrollable: true,
+    title: Text(widget.subject.name),
+    content: Form(
+      key: form,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextFormField(
+            autofocus: true,
+            enabled: !saving,
+            decoration: const InputDecoration(labelText: 'Naslov'),
+            maxLength: 120,
+            onChanged: (v) => title = v,
+            validator: (v) => v!.trim().isEmpty ? 'Vnesi naslov.' : null,
+          ),
+          TextFormField(
+            enabled: !saving,
+            decoration: const InputDecoration(
+              labelText: 'Zapiski ali povezava',
+            ),
+            minLines: 3,
+            maxLines: 7,
+            onChanged: (v) => body = v,
+            validator: (v) => v!.trim().isEmpty ? 'Vnesi vsebino.' : null,
+          ),
+          if (error != null) Text(error!),
+        ],
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: saving ? null : () => Navigator.pop(context),
+        child: const Text('Prekliči'),
+      ),
+      FilledButton(
+        onPressed: saving ? null : save,
+        child: const Text('Shrani'),
+      ),
+    ],
   );
 }

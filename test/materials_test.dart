@@ -13,6 +13,10 @@ class _Notes extends Fake implements MaterialRepository {
   final entries = <StudyNote>[];
   @override
   Future<List<StudyNote>> list() async => List.of(entries);
+  @override
+  Future<void> add(String subjectId, String title, String body) async {
+    entries.add((id: 1, subjectId: subjectId, title: title, body: body));
+  }
 }
 
 void main() {
@@ -80,5 +84,42 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('SQL'), findsOneWidget);
     expect(find.text('Še ni gradiv.'), findsOneWidget);
+  });
+
+  testWidgets('Preklic, preverjanje vnosa in dodajanje zapiska', (t) async {
+    t.view.physicalSize = const Size(360, 740);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final subjects = FakeSubjectRepository();
+    await subjects.create(userId: guestUserId, name: 'SQL', color: 0xff112233);
+    await t.pumpWidget(
+      ProviderScope(
+        overrides: [
+          subjectRepositoryProvider.overrideWithValue(subjects),
+          materialRepositoryProvider.overrideWithValue(_Notes()),
+        ],
+        child: const MaterialApp(home: MaterialsScreen()),
+      ),
+    );
+    await t.pumpAndSettle();
+    Future<void> tap(String text) async {
+      await t.ensureVisible(find.text(text));
+      await t.tap(find.text(text));
+      await t.pumpAndSettle();
+    }
+
+    expect(find.text('Še ni gradiv.'), findsOneWidget);
+    await tap('Dodaj zapisek');
+    await tap('Prekliči');
+    expect(find.text('Še ni gradiv.'), findsOneWidget);
+    await tap('Dodaj zapisek');
+    await t.enterText(find.byType(TextFormField).first, '   ');
+    await tap('Shrani');
+    expect(find.text('Vnesi vsebino.'), findsOneWidget);
+    expect(find.text('Vnesi naslov.'), findsOneWidget);
+    await t.enterText(find.byType(TextFormField).first, 'Poizvedbe');
+    await t.enterText(find.byType(TextFormField).last, 'SELECT');
+    await tap('Shrani');
+    expect(find.text('Poizvedbe'), findsOneWidget);
   });
 }
