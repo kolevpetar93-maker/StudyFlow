@@ -3,6 +3,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:studyflow/models/models.dart';
 import 'package:studyflow/services/database/app_database.dart';
 import 'package:studyflow/services/database/data_exception.dart';
+import 'package:studyflow/services/database/material_repository.dart';
 import 'package:studyflow/services/database/session_repository.dart';
 import 'package:studyflow/services/database/subject_repository.dart';
 import 'package:studyflow/services/database/task_repository.dart';
@@ -48,6 +49,22 @@ void main() {
     difficulty: Difficulty.high,
     estimatedMinutes: estimated,
   );
+
+  test('Gradivo je vezano na aktiven predmet in račun', () async {
+    final subject = await addSubject();
+    final notes = MaterialRepository(db, guestUserId);
+    final other = MaterialRepository(db, 'other');
+    await expectLater(notes.add(subject.id, ' ', 'x'), throwsArgumentError);
+    await expectLater(other.add(subject.id, 'A', 'x'), throwsStateError);
+    await notes.add(subject.id, ' A ', 'Zapisi');
+    final note = (await notes.list()).single;
+    expect(note.title, 'A');
+    expect(note.body, 'Zapisi');
+    expect(await other.list(), isEmpty);
+    await expectLater(other.remove(note.id), throwsStateError);
+    await notes.remove(note.id);
+    expect(await notes.list(), isEmpty);
+  });
 
   group('Baza', () {
     test('ustvari tabele in gostujočega uporabnika', () async {

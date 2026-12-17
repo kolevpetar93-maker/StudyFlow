@@ -11,7 +11,7 @@ const guestUserId = 'guest';
 /// sinhronizacijo v #21), povečamo različico in dodamo korak v [_upgrade],
 /// da obstoječi uporabniki ne izgubijo podatkov.
 class AppDatabase {
-  static const version = 5;
+  static const version = 7;
   static const fileName = 'studyflow.db';
 
   /// Odpre bazo na napravi. [factory] in [path] zamenjamo v testih
@@ -97,17 +97,32 @@ class AppDatabase {
         updated_at INTEGER NOT NULL
       )''',
     ],
-    5: [
+    5: _quizSchema,
+    6: [
       '''
-      CREATE TABLE quiz_results (
+      CREATE TABLE IF NOT EXISTS materials (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        subject_id TEXT NOT NULL REFERENCES subjects(id) ON DELETE CASCADE,
+        title TEXT NOT NULL CHECK(length(trim(title)) > 0),
+        body TEXT NOT NULL CHECK(length(trim(body)) > 0)
+      )''',
+      'CREATE INDEX IF NOT EXISTS idx_materials_subject ON materials(subject_id)',
+    ],
+    // Prototip v5/v6 je že imel gradiva, a še ni imel rezultatov kvizov.
+    // IF NOT EXISTS ohrani tako podatke iz main kot priloge prototipa.
+    7: _quizSchema,
+  };
+
+  static const _quizSchema = [
+    '''
+      CREATE TABLE IF NOT EXISTS quiz_results (
         id TEXT NOT NULL, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
         title TEXT NOT NULL, score INTEGER NOT NULL CHECK (score>=0 AND score<=total),
         total INTEGER NOT NULL CHECK (total>0), finished INTEGER NOT NULL,
         PRIMARY KEY (user_id,id)
       )''',
-      'CREATE INDEX idx_quiz_history ON quiz_results(user_id, finished DESC)',
-    ],
-  };
+    'CREATE INDEX IF NOT EXISTS idx_quiz_history ON quiz_results(user_id, finished DESC)',
+  ];
 
   /// Tabele različice 1. Imena stolpcev se ujemajo s toMap() v modelih.
   static const schemaV1 = [
