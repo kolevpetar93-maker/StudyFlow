@@ -1,6 +1,12 @@
 import 'package:sqflite/sqflite.dart';
 
-typedef StudyNote = ({int id, String subjectId, String title, String body});
+typedef StudyNote = ({
+  int id,
+  String subjectId,
+  String title,
+  String body,
+  String? fileKey,
+});
 
 class MaterialRepository {
   final Database db;
@@ -24,11 +30,17 @@ class MaterialRepository {
           subjectId: row['subject_id'] as String,
           title: row['title'] as String,
           body: row['body'] as String,
+          fileKey: row['file_key'] as String?,
         ),
     ];
   }
 
-  Future<void> add(String subjectId, String title, String body) async {
+  Future<void> add(
+    String subjectId,
+    String title,
+    String body, {
+    String? fileKey,
+  }) async {
     if (title.trim().isEmpty || body.trim().isEmpty) {
       throw ArgumentError('Manjka naslov ali vsebina.');
     }
@@ -42,6 +54,7 @@ class MaterialRepository {
         'subject_id': subjectId,
         'title': title.trim(),
         'body': body.trim(),
+        'file_key': fileKey,
       });
     });
   }

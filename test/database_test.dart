@@ -85,6 +85,28 @@ void main() {
     expect(restored.last.body, 'Vsebina A');
   });
 
+  test('Priloga pripada predmetu in ohrani ime datoteke', () async {
+    final subject = await addSubject();
+    final notes = MaterialRepository(db, guestUserId);
+    await notes.add(
+      subject.id,
+      'Vaje.pdf',
+      'PDF · 50 KB',
+      fileKey: 'local.pdf',
+    );
+    await notes.add(
+      subject.id,
+      'Vaje.pdf',
+      'PDF · 30 KB',
+      fileKey: 'other.pdf',
+    );
+    final files = await notes.list();
+    expect(files.first.subjectId, subject.id);
+    expect(files.first.title, 'Vaje.pdf');
+    await notes.remove(files.first.id);
+    expect((await notes.list()).single.fileKey, 'local.pdf');
+  });
+
   group('Baza', () {
     test('ustvari tabele in gostujočega uporabnika', () async {
       final tables = await db.rawQuery(

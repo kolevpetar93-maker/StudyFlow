@@ -11,7 +11,7 @@ const guestUserId = 'guest';
 /// sinhronizacijo v #21), povečamo različico in dodamo korak v [_upgrade],
 /// da obstoječi uporabniki ne izgubijo podatkov.
 class AppDatabase {
-  static const version = 7;
+  static const version = 8;
   static const fileName = 'studyflow.db';
 
   /// Odpre bazo na napravi. [factory] in [path] zamenjamo v testih
@@ -54,8 +54,16 @@ class AppDatabase {
   /// Obstoječa baza na napravi izvede le korake, ki jih še nima, zato
   /// uporabnik ob posodobitvi aplikacije ne izgubi podatkov.
   static Future<void> _upgrade(Database db, int from, int to) async {
+    // Lokalni prototip v6 je že shranjeval ključe prilog. Tudi po
+    // nadgradnji na v7 je ta stolpec na teh napravah ostal v tabeli.
+    final hasFileKey =
+        from >= 6 &&
+        from < 8 &&
+        (await db.rawQuery('PRAGMA table_info(materials)'))
+            .any((column) => column['name'] == 'file_key');
     final batch = db.batch();
     for (var v = from + 1; v <= to; v++) {
+      if (v == 8 && hasFileKey) continue;
       for (final statement in migrations[v]!) {
         batch.execute(statement);
       }
@@ -111,6 +119,7 @@ class AppDatabase {
     // Prototip v5/v6 je že imel gradiva, a še ni imel rezultatov kvizov.
     // IF NOT EXISTS ohrani tako podatke iz main kot priloge prototipa.
     7: _quizSchema,
+    8: ['ALTER TABLE materials ADD COLUMN file_key TEXT'],
   };
 
   static const _quizSchema = [

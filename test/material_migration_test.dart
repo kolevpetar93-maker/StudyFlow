@@ -48,6 +48,8 @@ void main() {
     ('main v5', 5, false),
     ('prototip v5', 5, true),
     ('prototip v6', 6, true),
+    ('skupna baza v7', 7, false),
+    ('prototip po prehodu na v7', 7, true),
   ]) {
     test('Nadgradnja ohrani podatke ($source)', () async {
       final dir = await Directory.systemTemp.createTemp('studyflow_gradiva');
@@ -61,7 +63,8 @@ void main() {
             for (final sql in [
               ...AppDatabase.schemaV1,
               for (var v = 2; v <= 4; v++) ...AppDatabase.migrations[v]!,
-              ...AppDatabase.migrations[prototype ? 6 : 5]!,
+              if (!prototype || version == 7) ...AppDatabase.migrations[5]!,
+              if (prototype || version == 7) ...AppDatabase.migrations[6]!,
             ]) {
               await db.execute(sql);
             }
@@ -75,7 +78,7 @@ void main() {
               'updated_at': 0,
             });
             if (prototype) {
-              if (version == 6) {
+              if (version >= 6) {
                 await db.execute(
                   'ALTER TABLE materials ADD COLUMN file_key TEXT',
                 );
@@ -84,7 +87,7 @@ void main() {
                 'subject_id': 's',
                 'title': 'Vaje',
                 'body': 'Zapisi',
-                if (version == 6) 'file_key': 'vaje.pdf',
+                if (version >= 6) 'file_key': 'vaje.pdf',
               });
             } else {
               await db.insert('quiz_results', {
@@ -111,13 +114,14 @@ void main() {
       if (prototype) {
         expect(results, isEmpty);
         expect((await repo.list()).single.body, 'Zapisi');
-        if (version == 6) {
+        if (version >= 6) {
           expect((await db.query('materials')).single['file_key'], 'vaje.pdf');
         }
       } else {
         expect(results.single['score'], 2);
       }
-      await repo.add('s', 'Novo', 'Vsebina');
+      await repo.add('s', 'Novo', 'Vsebina', fileKey: 'nova.pdf');
+      expect((await repo.list()).first.fileKey, 'nova.pdf');
       expect((await repo.list()).first.title, 'Novo');
     });
   }

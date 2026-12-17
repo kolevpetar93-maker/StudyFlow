@@ -1,6 +1,6 @@
 # Učna gradiva · preizkus zapiskov
 
-V podnalogah #51, #53, #55 in #57 so zajeti lokalna hramba, knjižnica, dodajanje, branje in odstranjevanje zapiskov. Povezavo lahko shraniš kot besedilo. Priloge so del naslednje podnaloge 11f.
+V podnalogah #51, #53, #55 in #57 so zajeti lokalna hramba, knjižnica, dodajanje, branje in odstranjevanje zapiskov. Povezavo lahko shraniš kot besedilo. Na Androidu lahko poleg zapiskov pri predmetu shraniš tudi dokumente in slike (11f).
 
 ## Ročni preizkus na telefonu
 
@@ -15,9 +15,17 @@ Uporabi dva poskusna predmeta. Odstrani le zapisek, ki ga ustvariš za ta preizk
 | Preveri vsebino prvega zapiska, ponovi odstranitev in jo potrdi. Zapri aplikacijo in jo znova odpri v istem računu. | Pri prvem predmetu ostane drugi zapisek. Zapisek pri drugem predmetu je nespremenjen. |
 | V meniju predmeta izberi **Arhiviraj**, preveri knjižnico in nato obnovi predmet. | Med arhiviranjem ostane viden drugi predmet. Po obnovitvi se vrne tudi zapisek prvega predmeta. |
 
+## Preizkus prilog na Androidu
+
+1. V **Predmeti → Učna gradiva** pri izbranem predmetu pritisni **Priloži datoteko**. Prekliči izbiro in preveri, da se število gradiv ni spremenilo.
+2. Izberi dokument ali sliko. Preveri ime, odpri zapis in preveri vrsto ter velikost datoteke. Gumb **Odpri datoteko** predaja kopijo v branje zunanjemu pregledovalniku. Če ga na napravi ni, aplikacija prikaže obvestilo.
+3. Znova zaženi aplikacijo in odpri prilogo. Pri odstranjevanju najprej izberi **Prekliči**, nato potrdi odstranitev. Preveri, da izvirnik ostane dostopen v sistemskem upravljalniku datotek.
+
+Podprte končnice so PDF, DOC, DOCX, PPT, PPTX, XLS, XLSX, ODT, ODP, TXT, RTF, JPG, JPEG, PNG, WEBP in HEIC. Izbira je odvisna od sistemskega ponudnika datotek. Aplikacija zavrne prazne datoteke in datoteke, večje od 50 MB (50 × 1024 × 1024 bajtov).
+
 ## Hramba in omejitve
 
-Zapiski ostanejo v [lokalni bazi SQLite](podatkovna_baza.md) tudi po ponovnem zagonu. Sinhronizacija predmetov prek Firestore ne prenese njihovih zapiskov na drugo napravo. Vsebina se ne pošilja v analizo z umetno inteligenco. Potrjenega izbrisa zapiska ni mogoče razveljaviti.
+Zapiski in podatki o prilogah ostanejo v [lokalni bazi SQLite](podatkovna_baza.md) tudi po ponovnem zagonu. Sinhronizacija predmetov prek Firestore ne prenese njihovih zapiskov ali prilog na drugo napravo. Vsebina se ne pošilja v analizo z umetno inteligenco. Kopija datoteke je v zasebni mapi aplikacije. Potrjenega izbrisa zapiska ni mogoče razveljaviti.
 
 ## Avtomatizirani preizkusi
 

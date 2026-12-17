@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:studyflow/providers/data_providers.dart';
@@ -21,8 +22,19 @@ class _Notes extends Fake implements MaterialRepository {
   @override
   Future<List<StudyNote>> list() async => List.of(entries);
   @override
-  Future<void> add(String subjectId, String title, String body) async {
-    entries.add((id: 1, subjectId: subjectId, title: title, body: body));
+  Future<void> add(
+    String subjectId,
+    String title,
+    String body, {
+    String? fileKey,
+  }) async {
+    entries.add((
+      id: 1,
+      subjectId: subjectId,
+      title: title,
+      body: body,
+      fileKey: fileKey,
+    ));
   }
 }
 
@@ -41,9 +53,9 @@ void main() {
     );
     final notes = _Notes();
     notes.entries.addAll([
-      (id: 1, subjectId: b.id, title: 'Sile', body: 'F'),
-      (id: 2, subjectId: a.id, title: 'Matrike', body: 'M'),
-      (id: 3, subjectId: a.id, title: 'Vektorji', body: 'V'),
+      (id: 1, subjectId: b.id, title: 'Sile', body: 'F', fileKey: null),
+      (id: 2, subjectId: a.id, title: 'Matrike', body: 'M', fileKey: null),
+      (id: 3, subjectId: a.id, title: 'Vektorji', body: 'V', fileKey: null),
     ]);
     await t.pumpWidget(
       ProviderScope(
@@ -144,8 +156,20 @@ void main() {
     );
     final notes = _Notes();
     notes.entries.addAll([
-      (id: 1, subjectId: subject.id, title: 'Poizvedbe', body: 'SELECT'),
-      (id: 2, subjectId: subject.id, title: 'Tabele', body: 'CREATE'),
+      (
+        id: 1,
+        subjectId: subject.id,
+        title: 'Poizvedbe',
+        body: 'SELECT',
+        fileKey: null,
+      ),
+      (
+        id: 2,
+        subjectId: subject.id,
+        title: 'Tabele',
+        body: 'CREATE',
+        fileKey: null,
+      ),
     ]);
     await t.pumpWidget(
       ProviderScope(
@@ -189,5 +213,61 @@ void main() {
     expect(find.text('Tabele'), findsOneWidget);
     expect(notes.entries.single.id, 2);
     expect(find.text('1'), findsOneWidget);
+  });
+
+  testWidgets('Preklic izbire, prikaz, odpiranje in odstranitev priloge', (
+    t,
+  ) async {
+    const channel = MethodChannel('studyflow/materials');
+    final messenger = t.binding.defaultBinaryMessenger;
+    final calls = <MethodCall>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      if (call.method == 'pick' && calls.length > 1) {
+        return {'key': 'a.pdf', 'name': 'Vaje.pdf', 'size': 2048};
+      }
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    final subjects = FakeSubjectRepository();
+    final subject = await subjects.create(
+      userId: guestUserId,
+      name: 'SQL',
+      color: 0xff112233,
+    );
+    final notes = _Notes();
+    await t.pumpWidget(
+      ProviderScope(
+        overrides: [
+          subjectRepositoryProvider.overrideWithValue(subjects),
+          materialRepositoryProvider.overrideWithValue(notes),
+        ],
+        child: const MaterialApp(home: MaterialsScreen()),
+      ),
+    );
+    await t.pumpAndSettle();
+    Future<void> tap(String text) async {
+      await t.ensureVisible(find.text(text));
+      await t.tap(find.text(text));
+      await t.pumpAndSettle();
+    }
+
+    await tap('Priloži datoteko');
+    expect(notes.entries, isEmpty);
+    await tap('Priloži datoteko');
+    expect(notes.entries.single.subjectId, subject.id);
+    await tap('Vaje.pdf');
+    expect(find.text('PDF · 2 KB'), findsOneWidget);
+    await tap('Odpri datoteko');
+    expect(calls.last.method, 'open');
+    expect(calls.last.arguments, 'a.pdf');
+    await tap('Odstrani gradivo');
+    await tap('Prekliči');
+    expect(calls.last.method, 'open');
+    await tap('Odstrani gradivo');
+    await tap('Odstrani');
+    expect(calls.last.method, 'remove');
+    expect(calls.last.arguments, 'a.pdf');
+    expect(notes.entries, isEmpty);
   });
 }
