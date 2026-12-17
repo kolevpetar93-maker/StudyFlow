@@ -66,6 +66,25 @@ void main() {
     expect(await notes.list(), isEmpty);
   });
 
+  test('Arhiviranje skrije le gradiva izbranega predmeta', () async {
+    final first = await addSubject('A');
+    final second = await addSubject('B');
+    final notes = MaterialRepository(db, guestUserId);
+    await notes.add(first.id, 'Prvi', 'Vsebina A');
+    await notes.add(second.id, 'Drugi', 'Vsebina B');
+    final hiddenId = (await notes.list())
+        .firstWhere((n) => n.subjectId == first.id)
+        .id;
+    await subjects.setArchived(first.id, true);
+    await expectLater(notes.remove(hiddenId), throwsStateError);
+    expect((await notes.list()).single.subjectId, second.id);
+    await expectLater(notes.add(first.id, 'X', 'Y'), throwsStateError);
+    await subjects.setArchived(first.id, false);
+    final restored = await notes.list();
+    expect(restored.map((n) => n.title), ['Drugi', 'Prvi']);
+    expect(restored.last.body, 'Vsebina A');
+  });
+
   group('Baza', () {
     test('ustvari tabele in gostujočega uporabnika', () async {
       final tables = await db.rawQuery(

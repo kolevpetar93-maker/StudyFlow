@@ -3,12 +3,12 @@
 Dokument opisuje podatkovno bazo, kot je trenutno izvedena v kodi (naloga #23). Izvorna resnica je [`lib/services/database/app_database.dart`](../lib/services/database/app_database.dart); ob vsaki spremembi sheme posodobimo tudi ta dokument.
 
 - **Lokalno:** SQLite (`sqflite`), datoteka `studyflow.db` na napravi. Aplikacija vse bere in piše lokalno, zato deluje brez povezave.
-- **V oblaku:** Cloud Firestore, projekt `studyflow-623af`. Prijavljenemu uporabniku se podatki sinhronizirajo v obe smeri.
+- **V oblaku:** Cloud Firestore, projekt `studyflow-623af`. Prijavljenemu uporabniku se predmeti, naloge in učne seje sinhronizirajo v obe smeri. Učna gradiva ostanejo na napravi.
 - **Gost:** brez prijave so podatki shranjeni pod uporabnikom `guest` in se ne sinhronizirajo.
 
 ## 1. ER diagram izvedenega dela
 
-Prvotni načrt je v [`Diagrami/er-diagram.png`](../Diagrami/er-diagram.png). Spodnji diagram prikazuje, kar je **izvedeno** (shema različice 3). Razlike so opisane v [poglavju 3](#3-razlike-od-prvotnega-er-diagrama).
+Prvotni načrt je v [`Diagrami/er-diagram.png`](../Diagrami/er-diagram.png). Diagram prikazuje shemo različice 3. Kasnejše spremembe do različice 7 so navedene v 6. poglavju. Razlike so opisane v [poglavju 3](#3-razlike-od-prvotnega-er-diagrama).
 
 ```mermaid
 erDiagram
@@ -137,6 +137,16 @@ Naloga nima stolpca `user_id`: lastnika določa predmet. Tako se podatek ne podv
 | `last_pulled` | INTEGER | največji strežniški čas (`server_updated`), do katerega so spremembe že prenesene |
 | `last_synced_at` | INTEGER | čas zadnje uspešne sinhronizacije (prikaz v aplikaciji) |
 
+### `materials` · učna gradiva (#11)
+
+| Stolpec | Tip | Opis |
+|---|---|---|
+| `id` | INTEGER, PK | samodejno dodeljena oznaka zapisa |
+| `subject_id` | TEXT, FK → `subjects.id` | obvezen predmet, indeks `idx_materials_subject` |
+| `title`, `body` | TEXT | neprazen naslov in vsebina zapiska |
+
+`MaterialRepository` omeji dostop na aktivne predmete trenutnega uporabnika. Arhiviranje predmeta skrije njegove zapiske, obnovitev jih spet prikaže. Potrjena odstranitev zapiska izbriše vrstico po `id`, tudi če imata dva zapiska enak naslov. Fizični izbris predmeta izbriše pripadajoče vrstice prek `ON DELETE CASCADE`.
+
 ## 3. Razlike od prvotnega ER diagrama
 
 | Sprememba | Razlog | Naloga |
@@ -145,13 +155,13 @@ Naloga nima stolpca `user_id`: lastnika določa predmet. Tako se podatek ne podv
 | `subjects.color` je `INTEGER` (ARGB) namesto `TEXT` | Flutter barvo hrani kot celo število; ni pretvarjanja iz besedila | #14 |
 | `study_sessions.user_id` | Pomodoro seja brez naloge mora vseeno pripadati uporabniku | #15 |
 | `study_sessions.task_id` je lahko `NULL` | Pomodoro omogoča učenje brez izbrane naloge (»Splošno učenje«) | #14 |
-| `updated_at` in `deleted` v vseh tabelah s podatki | Sinhronizacija mora vedeti, katera različica je novejša, in izbris prenesti na druge naprave | #14 |
+| `updated_at` in `deleted` v tabelah za sinhronizacijo | Sinhronizacija mora vedeti, katera različica je novejša, in izbris prenesti na druge naprave | #14 |
 | `synced_at` in tabela `sync_state` | Oznaka »ni sinhronizirano« in mesto, do kod smo že prenesli | #21 |
 | `users.guest_data_decided` | Ob prvi prijavi vprašamo o podatkih gosta le enkrat | #22 |
 | Uporabnik `guest` | Aplikacija deluje brez prijave | #15 |
 | Model `LearningSession` namesto `StudySession` | Ime `StudySession` je že uporabljal Pomodoro zaslon | #14 |
 
-**Še ni izvedeno:** `USER_SETTINGS`, `SUBJECT_STATS`, `MATERIAL`, `QUIZ` in `QUIZ_ATTEMPT`. Model `UserSettings` obstaja v kodi, tabele zanj še ni. Dodali jih bomo z novimi različicami sheme pri nalogah #8, #9–#11 in #12.
+Nastavitve so v tabeli `user_settings`, gradiva v `materials`, rezultati pa v `quiz_results`. Generiranje vprašanj iz gradiv še ni vključeno.
 
 ## 4. Normalizacija
 
@@ -164,7 +174,7 @@ Shema je v **tretji normalni obliki**: vsak stolpec opisuje le svojo vrstico in 
 ## 5. Pravila in operacije
 
 - **Tuji ključi** so vklopljeni ob vsakem odprtju (`PRAGMA foreign_keys = ON`); SQLite jih ima privzeto izklopljene.
-- **Mehko brisanje:** brisanje nastavi `deleted = 1` in posodobi `updated_at`. Vrstica ostane, da se izbris prenese v Firestore. Vse poizvedbe filtrirajo `deleted = 0`.
+- **Mehko brisanje pri sinhronizaciji:** brisanje nastavi `deleted = 1` in posodobi `updated_at`. Vrstica ostane, da se izbris prenese v Firestore. Vse poizvedbe filtrirajo `deleted = 0`.
 - **Transakcije** (vse ali nič):
   - izbris predmeta izbriše tudi njegove naloge in seje,
   - zaključena seja se shrani in prišteje minute nalogi,
@@ -180,6 +190,10 @@ Shema je v **tretji normalni obliki**: vsak stolpec opisuje le svojo vrstico in 
 | 1 | Tabele `users`, `subjects`, `tasks`, `study_sessions` | #15 |
 | 2 | `users.guest_data_decided` | #22 |
 | 3 | `synced_at` v treh tabelah, tabela `sync_state` | #21 |
+| 4 | Nastavitve uporabnika v `user_settings` | #8 |
+| 5 | Rezultati kvizov v `quiz_results` | #12 |
+| 6 | Tabela `materials` in indeks po predmetu | #51 |
+| 7 | Dopolnitev manjkajoče tabele rezultatov v lokalnih prototipih v5 in v6 brez prepisovanja obstoječih podatkov | #51 |
 
 Nova namestitev ustvari shemo 1 in izvede vse kasnejše korake. Obstoječa baza na napravi izvede le korake, ki jih še nima (`AppDatabase.migrations`), zato uporabnik ob posodobitvi aplikacije ne izgubi podatkov. Nadgradnjo iz različice 1 preverja test `baza različice 1 se nadgradi brez izgube podatkov`.
 
@@ -230,7 +244,7 @@ Objava: `firebase deploy --only firestore:rules`.
    ```
 3. Odpri jo z `sqlite3 <pot>` in preveri:
    ```sql
-   PRAGMA user_version;                         -- različica sheme (3)
+   PRAGMA user_version;                         -- različica sheme (7)
    SELECT name, synced_at = updated_at FROM subjects WHERE deleted = 0;
    SELECT * FROM sync_state;
    ```

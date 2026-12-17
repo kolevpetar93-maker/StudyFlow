@@ -34,6 +34,8 @@ Mobilni prikaz, poslovna logika in podatkovni repozitoriji so ločeni. Lokalni n
 
 [Projektna dokumentacija v Wordu](Dokumentacija/StudyFlow_Podrobna_dokumentacija.docx) opisuje funkcionalnosti, mobilne zaslone, podatkovni model in arhitekturo.
 
+[Učna gradiva](Dokumentacija/gradiva_11.md) opisujejo lokalne zapiske, omejitve in ročni preizkus na telefonu.
+
 [Podatkovna baza](Dokumentacija/podatkovna_baza.md) opisuje izvedeno shemo SQLite, razlike od ER diagrama, migracije, sinhronizacijo s Cloud Firestore in varnostna pravila.
 
 ### Začetna struktura
