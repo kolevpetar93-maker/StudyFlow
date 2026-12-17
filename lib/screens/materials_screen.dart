@@ -124,6 +124,41 @@ class _SubjectNotes extends ConsumerWidget {
   final List<StudyNote> notes;
   const _SubjectNotes({super.key, required this.subject, required this.notes});
 
+  Future<void> _remove(
+    BuildContext context,
+    WidgetRef ref,
+    StudyNote note,
+  ) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Odstrani gradivo?'),
+        content: SingleChildScrollView(child: Text(note.title)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Prekliči'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Odstrani'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !context.mounted) return;
+    try {
+      await ref.read(materialRepositoryProvider).remove(note.id);
+      if (context.mounted) ref.invalidate(materialsProvider);
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Gradiva ni bilo mogoče odstraniti.')),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) => Card(
     child: Padding(
@@ -149,7 +184,24 @@ class _SubjectNotes extends ConsumerWidget {
               padding: EdgeInsets.symmetric(vertical: 12),
               child: Text('Še ni gradiv.'),
             ),
-          for (final note in notes) ListTile(title: Text(note.title)),
+          for (final note in notes)
+            ExpansionTile(
+              key: ValueKey(note.id),
+              tilePadding: EdgeInsets.zero,
+              title: Text(note.title),
+              expandedCrossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: double.infinity,
+                  child: SelectableText(note.body),
+                ),
+                TextButton.icon(
+                  onPressed: () => _remove(context, ref, note),
+                  icon: const Icon(Icons.delete_outline),
+                  label: const Text('Odstrani gradivo'),
+                ),
+              ],
+            ),
           OutlinedButton.icon(
             onPressed: () => showDialog<void>(
               context: context,
