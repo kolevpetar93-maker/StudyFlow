@@ -8,6 +8,8 @@ import 'package:studyflow/providers/sync_providers.dart';
 import 'package:studyflow/providers/settings_provider.dart';
 import 'package:studyflow/models/user_settings.dart';
 
+import 'package:studyflow/providers/quiz_results.dart';
+
 import 'package:studyflow/providers/calendar_provider.dart';
 
 import 'fake_auth_service.dart';
@@ -31,6 +33,7 @@ Widget testApp({
       calendarStoreProvider.overrideWithValue(calendar)
     else
       weekProvider.overrideWith((ref, monday) async => []),
+    quizHistoryProvider.overrideWith((ref) async => []),
     if (settings != null)
       settingsStoreProvider.overrideWithValue(settings)
     else

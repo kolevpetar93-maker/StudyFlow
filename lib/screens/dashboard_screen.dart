@@ -606,13 +606,13 @@ class _SuggestionPanel extends StatelessWidget {
             ),
             const SizedBox(height: 22),
             Text(
-              'Še ni rešenih kvizov. Priporočila na podlagi rezultatov '
-              'bodo na voljo po uvedbi kvizov.',
+              'Po učenju preveri znanje s kratkim kvizom. '
+              'Rezultate lahko primerjaš v zavihku Napredek.',
               style: TextStyle(color: muted, fontSize: 14, height: 1.7),
             ),
             const SizedBox(height: 14),
             Text(
-              'Priporočila še niso na voljo',
+              'Napredek · Rezultati kvizov',
               style: TextStyle(fontSize: 11, color: muted),
             ),
           ],
