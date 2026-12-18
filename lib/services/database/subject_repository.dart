@@ -98,7 +98,8 @@ class SubjectRepository {
     if (count == 0) throw const NotFoundException('Predmet');
   });
 
-  /// Izbriše predmet skupaj z njegovimi nalogami in sejami.
+  /// Izbriše predmet, naloge in seje. Sprožilec mark_materials_deleted
+  /// v isti transakciji označi za izbris tudi gradiva predmeta.
   /// Vse se zgodi v eni transakciji: ali se izbriše vse ali nič.
   Future<void> delete(String id) => guardDb(() async {
     final now = encodeDate(_now());
