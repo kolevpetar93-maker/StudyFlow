@@ -2,6 +2,12 @@
 
 V podnalogah #51, #53, #55 in #57 so zajeti lokalna hramba, knjižnica, dodajanje, branje in odstranjevanje zapiskov. Povezavo lahko shraniš kot besedilo. Na Androidu lahko poleg zapiskov pri predmetu shraniš tudi dokumente in slike (11f).
 
+## Predogled kviza pri predmetu
+
+Na zavihku **Predmeti** se dotakni imena predmeta. Odprejo se samo njegova gradiva. **Preizkusi znanje** odpre predogled z imenom predmeta, **Nazaj na gradiva** pa te vrne na isti predmet. Za urejanje predmeta uporabi meni s tremi pikami in izberi **Uredi**.
+
+Prek **Napredek → Kviz iz gradiva** je še vedno dostopen splošni predogled s povezavo do celotne knjižnice. Predogleda ne ustvarjata vprašanj ali rezultatov. **Reši kratek kviz** ostaja ločen kviz za vajo.
+
 ## Ročni preizkus na telefonu
 
 Uporabi dva poskusna predmeta. Odstrani le zapisek, ki ga ustvariš za ta preizkus.
