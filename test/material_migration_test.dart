@@ -48,8 +48,9 @@ void main() {
     ('main v5', 5, false),
     ('prototip v5', 5, true),
     ('prototip v6', 6, true),
-    ('skupna baza v7', 7, false),
-    ('prototip po prehodu na v7', 7, true),
+    ('stara v7 brez prilog', 7, false),
+    ('stara v7 s prilogami', 7, true),
+    ('stara v8 s prilogami', 8, true),
   ]) {
     test('Nadgradnja ohrani podatke ($source)', () async {
       final dir = await Directory.systemTemp.createTemp('studyflow_gradiva');
@@ -63,8 +64,16 @@ void main() {
             for (final sql in [
               ...AppDatabase.schemaV1,
               for (var v = 2; v <= 4; v++) ...AppDatabase.migrations[v]!,
-              if (!prototype || version == 7) ...AppDatabase.migrations[5]!,
-              if (prototype || version == 7) ...AppDatabase.migrations[6]!,
+              if (!prototype || version >= 7) ...AppDatabase.migrations[5]!,
+              // Zamrznjena stara shema: preizkus mora ostati neodvisen od nove v6.
+              if (prototype || version >= 7) ...[
+                '''CREATE TABLE materials (
+                  id INTEGER PRIMARY KEY AUTOINCREMENT,
+                  subject_id TEXT NOT NULL REFERENCES subjects(id) ON DELETE CASCADE,
+                  title TEXT NOT NULL, body TEXT NOT NULL
+                )''',
+                'CREATE INDEX idx_materials_subject ON materials(subject_id)',
+              ],
             ]) {
               await db.execute(sql);
             }
@@ -77,8 +86,8 @@ void main() {
               'created_at': 0,
               'updated_at': 0,
             });
-            if (prototype) {
-              if (version >= 6) {
+            if (prototype || version >= 7) {
+              if (prototype && version >= 6) {
                 await db.execute(
                   'ALTER TABLE materials ADD COLUMN file_key TEXT',
                 );
@@ -87,9 +96,10 @@ void main() {
                 'subject_id': 's',
                 'title': 'Vaje',
                 'body': 'Zapisi',
-                if (version >= 6) 'file_key': 'vaje.pdf',
+                if (prototype && version >= 6) 'file_key': 'vaje.pdf',
               });
-            } else {
+            }
+            if (!prototype || version >= 7) {
               await db.insert('quiz_results', {
                 'id': 'q',
                 'user_id': guestUserId,
@@ -111,14 +121,18 @@ void main() {
       expect((await db.query('subjects')).single['name'], 'SQL');
       final results = await db.query('quiz_results');
       final repo = MaterialRepository(db, guestUserId);
-      if (prototype) {
-        expect(results, isEmpty);
+      expect(await db.getVersion(), AppDatabase.version);
+      if (prototype || version >= 7) {
+        expect((await repo.list()).single.id, hasLength(36));
         expect((await repo.list()).single.body, 'Zapisi');
-        if (version >= 6) {
-          expect((await db.query('materials')).single['file_key'], 'vaje.pdf');
+        if (prototype && version >= 6) {
+          expect((await repo.list()).single.fileKey, 'vaje.pdf');
         }
-      } else {
+      }
+      if (!prototype || version >= 7) {
         expect(results.single['score'], 2);
+      } else {
+        expect(results, isEmpty);
       }
       await repo.add('s', 'Novo', 'Vsebina', fileKey: 'nova.pdf');
       expect((await repo.list()).first.fileKey, 'nova.pdf');
