@@ -54,16 +54,83 @@ void main() {
     final subject = await addSubject();
     final notes = MaterialRepository(db, guestUserId);
     final other = MaterialRepository(db, 'other');
-    await expectLater(notes.add(subject.id, ' ', 'x'), throwsArgumentError);
-    await expectLater(other.add(subject.id, 'A', 'x'), throwsStateError);
+    await expectLater(
+      notes.add(subject.id, ' ', 'x'),
+      throwsA(isA<ValidationException>()),
+    );
+    await expectLater(
+      other.add(subject.id, 'A', 'x'),
+      throwsA(isA<NotFoundException>()),
+    );
     await notes.add(subject.id, ' A ', 'Zapisi');
     final note = (await notes.list()).single;
     expect(note.title, 'A');
     expect(note.body, 'Zapisi');
     expect(await other.list(), isEmpty);
-    await expectLater(other.remove(note.id), throwsStateError);
+    await expectLater(other.remove(note.id), throwsA(isA<NotFoundException>()));
     await notes.remove(note.id);
     expect(await notes.list(), isEmpty);
+  });
+
+  test('UUID v4, vrstni red in mehki izbris gradiva', () async {
+    final subject = await addSubject();
+    final notes = MaterialRepository(db, guestUserId, now: now);
+    await notes.add(subject.id, 'Prvi', 'A');
+    await notes.add(subject.id, 'Drugi', 'B');
+    final saved = await notes.list();
+    expect(saved.map((note) => note.title), ['Drugi', 'Prvi']);
+    expect(saved.map((note) => note.id).toSet(), hasLength(2));
+    for (final note in saved) {
+      expect(
+        note.id,
+        matches(
+          r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
+        ),
+      );
+    }
+    await db.rawUpdate('UPDATE materials SET synced_at = updated_at');
+    clock = clock.add(const Duration(seconds: 1));
+    final id = saved.first.id;
+    await notes.remove(id);
+    expect((await notes.list()).single.id, saved.last.id);
+    final row = (await db.query(
+      'materials',
+      where: 'id = ?',
+      whereArgs: [id],
+    )).single;
+    expect(row['deleted'], 1);
+    expect(row['updated_at'], clock.millisecondsSinceEpoch);
+    expect(row['synced_at'], isNull);
+    await expectLater(notes.remove(id), throwsA(isA<NotFoundException>()));
+  });
+
+  test('Izbris predmeta označi le njegova gradiva', () async {
+    final a = await addSubject('A');
+    final b = await addSubject('B');
+    final notes = MaterialRepository(db, guestUserId, now: now);
+    await notes.add(a.id, 'A', 'X');
+    await notes.add(b.id, 'B', 'Y');
+    clock = clock.add(const Duration(minutes: 1));
+    await subjects.delete(a.id);
+    final row = (await db.query(
+      'materials',
+      where: 'subject_id = ?',
+      whereArgs: [a.id],
+    )).single;
+    expect(row['deleted'], 1);
+    expect(row['updated_at'], clock.millisecondsSinceEpoch);
+    expect((await notes.list()).single.subjectId, b.id);
+  });
+
+  test('Napaka SQLite se pretvori v DataException', () async {
+    final subject = await addSubject();
+    final notes = MaterialRepository(db, guestUserId, newId: () => 'duplicate');
+    await notes.add(subject.id, 'A', 'X');
+    await expectLater(
+      notes.add(subject.id, 'B', 'Y'),
+      throwsA(isA<DataException>()),
+    );
+    expect((await notes.list()).single.title, 'A');
   });
 
   group('Baza', () {

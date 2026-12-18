@@ -13,7 +13,7 @@ class _Notes extends Fake implements MaterialRepository {
   final entries = <StudyNote>[];
   bool failRemoval = false;
   @override
-  Future<void> remove(int id) async {
+  Future<void> remove(String id) async {
     if (failRemoval) throw StateError('Napaka pri brisanju');
     entries.removeWhere((note) => note.id == id);
   }
@@ -22,7 +22,7 @@ class _Notes extends Fake implements MaterialRepository {
   Future<List<StudyNote>> list() async => List.of(entries);
   @override
   Future<void> add(String subjectId, String title, String body) async {
-    entries.add((id: 1, subjectId: subjectId, title: title, body: body));
+    entries.add((id: '1', subjectId: subjectId, title: title, body: body));
   }
 }
 
@@ -41,9 +41,9 @@ void main() {
     );
     final notes = _Notes();
     notes.entries.addAll([
-      (id: 1, subjectId: b.id, title: 'Sile', body: 'F'),
-      (id: 2, subjectId: a.id, title: 'Matrike', body: 'M'),
-      (id: 3, subjectId: a.id, title: 'Vektorji', body: 'V'),
+      (id: '1', subjectId: b.id, title: 'Sile', body: 'F'),
+      (id: '2', subjectId: a.id, title: 'Matrike', body: 'M'),
+      (id: '3', subjectId: a.id, title: 'Vektorji', body: 'V'),
     ]);
     await t.pumpWidget(
       ProviderScope(
@@ -144,8 +144,8 @@ void main() {
     );
     final notes = _Notes();
     notes.entries.addAll([
-      (id: 1, subjectId: subject.id, title: 'Poizvedbe', body: 'SELECT'),
-      (id: 2, subjectId: subject.id, title: 'Tabele', body: 'CREATE'),
+      (id: '1', subjectId: subject.id, title: 'Poizvedbe', body: 'SELECT'),
+      (id: '2', subjectId: subject.id, title: 'Tabele', body: 'CREATE'),
     ]);
     await t.pumpWidget(
       ProviderScope(
@@ -187,7 +187,7 @@ void main() {
     await tap('Odstrani');
     expect(find.text('Poizvedbe'), findsNothing);
     expect(find.text('Tabele'), findsOneWidget);
-    expect(notes.entries.single.id, 2);
+    expect(notes.entries.single.id, '2');
     expect(find.text('1'), findsOneWidget);
   });
 }
