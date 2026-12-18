@@ -8,7 +8,7 @@ Dokument opisuje podatkovno bazo, kot je trenutno izvedena v kodi (naloga #23). 
 
 ## 1. ER diagram izvedenega dela
 
-Prvotni načrt je v [`Diagrami/er-diagram.png`](../Diagrami/er-diagram.png). Diagram prikazuje shemo različice 3. Kasnejše spremembe do različice 7 so navedene v 6. poglavju. Razlike so opisane v [poglavju 3](#3-razlike-od-prvotnega-er-diagrama).
+Prvotni načrt je v [`Diagrami/er-diagram.png`](../Diagrami/er-diagram.png). Diagram prikazuje shemo različice 3. Kasnejše spremembe do različice 9 so navedene v 6. poglavju. Razlike so opisane v [poglavju 3](#3-razlike-od-prvotnega-er-diagrama).
 
 ```mermaid
 erDiagram
@@ -141,11 +141,15 @@ Naloga nima stolpca `user_id`: lastnika določa predmet. Tako se podatek ne podv
 
 | Stolpec | Tip | Opis |
 |---|---|---|
-| `id` | INTEGER, PK | samodejno dodeljena oznaka zapisa |
+| `id` | TEXT, PK | UUID v4 |
 | `subject_id` | TEXT, FK → `subjects.id` | obvezen predmet, indeks `idx_materials_subject` |
-| `title`, `body` | TEXT | neprazen naslov in vsebina zapiska |
+| `title`, `body` | TEXT | naslov in vsebina zapiska ali ime in opis priloge |
+| `file_key` | TEXT, neobvezen | ključ lokalne kopije priloge, pri zapiskih `NULL` |
+| `created_at`, `updated_at` | INTEGER | čas nastanka in zadnje spremembe |
+| `synced_at` | INTEGER, neobvezen | rezervirano za sinhronizacijo |
+| `deleted` | INTEGER | 1 za mehko izbrisano gradivo, sicer 0 |
 
-`MaterialRepository` omeji dostop na aktivne predmete trenutnega uporabnika. Arhiviranje predmeta skrije njegove zapiske, obnovitev jih spet prikaže. Potrjena odstranitev zapiska izbriše vrstico po `id`, tudi če imata dva zapiska enak naslov. Fizični izbris predmeta izbriše pripadajoče vrstice prek `ON DELETE CASCADE`.
+`MaterialRepository` omeji dostop na aktivne predmete trenutnega uporabnika. Arhiviranje predmeta skrije njegove zapiske, obnovitev jih spet prikaže. Potrjena odstranitev po `id` nastavi `deleted = 1`, posodobi `updated_at` in počisti `synced_at`. Ob mehkem izbrisu predmeta sprožilec označi tudi njegova gradiva. Fizični izbris predmeta izbriše pripadajoče vrstice prek `ON DELETE CASCADE`.
 
 ## 3. Razlike od prvotnega ER diagrama
 
@@ -194,6 +198,8 @@ Shema je v **tretji normalni obliki**: vsak stolpec opisuje le svojo vrstico in 
 | 5 | Rezultati kvizov v `quiz_results` | #12 |
 | 6 | Tabela `materials` in indeks po predmetu | #51 |
 | 7 | Dopolnitev manjkajoče tabele rezultatov v lokalnih prototipih v5 in v6 brez prepisovanja obstoječih podatkov | #51 |
+| 8 | Prototip je dodal `file_key`. Nove namestitve ga dobijo že v koraku 6. | #51 |
+| 9 | Pretvorba starih številskih ID-jev v UUID, ohranitev prilog in sprožilec za mehki izbris gradiv ob izbrisu predmeta | #51 |
 
 Nova namestitev ustvari shemo 1 in izvede vse kasnejše korake. Obstoječa baza na napravi izvede le korake, ki jih še nima (`AppDatabase.migrations`), zato uporabnik ob posodobitvi aplikacije ne izgubi podatkov. Nadgradnjo iz različice 1 preverja test `baza različice 1 se nadgradi brez izgube podatkov`.
 
@@ -244,7 +250,7 @@ Objava: `firebase deploy --only firestore:rules`.
    ```
 3. Odpri jo z `sqlite3 <pot>` in preveri:
    ```sql
-   PRAGMA user_version;                         -- različica sheme (7)
+   PRAGMA user_version;                         -- različica sheme (9)
    SELECT name, synced_at = updated_at FROM subjects WHERE deleted = 0;
    SELECT * FROM sync_state;
    ```
