@@ -11,6 +11,13 @@ import 'helpers/fake_subject_repository.dart';
 
 class _Notes extends Fake implements MaterialRepository {
   final entries = <StudyNote>[];
+  bool failRemoval = false;
+  @override
+  Future<void> remove(String id) async {
+    if (failRemoval) throw StateError('Napaka pri brisanju');
+    entries.removeWhere((note) => note.id == id);
+  }
+
   @override
   Future<List<StudyNote>> list() async => List.of(entries);
   @override
@@ -121,5 +128,66 @@ void main() {
     await t.enterText(find.byType(TextFormField).last, 'SELECT');
     await tap('Shrani');
     expect(find.text('Poizvedbe'), findsOneWidget);
+  });
+
+  testWidgets('Pregled, preklic in odstranitev samo izbranega gradiva', (
+    t,
+  ) async {
+    t.view.physicalSize = const Size(360, 740);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final subjects = FakeSubjectRepository();
+    final subject = await subjects.create(
+      userId: guestUserId,
+      name: 'SQL',
+      color: 0xff112233,
+    );
+    final notes = _Notes();
+    notes.entries.addAll([
+      (id: '1', subjectId: subject.id, title: 'Poizvedbe', body: 'SELECT'),
+      (id: '2', subjectId: subject.id, title: 'Tabele', body: 'CREATE'),
+    ]);
+    await t.pumpWidget(
+      ProviderScope(
+        overrides: [
+          subjectRepositoryProvider.overrideWithValue(subjects),
+          materialRepositoryProvider.overrideWithValue(notes),
+        ],
+        child: const MaterialApp(home: MaterialsScreen()),
+      ),
+    );
+    await t.pumpAndSettle();
+    Future<void> tap(String text) async {
+      await t.ensureVisible(find.text(text));
+      await t.tap(find.text(text));
+      await t.pumpAndSettle();
+    }
+
+    await tap('Poizvedbe');
+    expect(find.text('SELECT'), findsOneWidget);
+    await tap('Odstrani gradivo');
+    expect(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('Poizvedbe'),
+      ),
+      findsOneWidget,
+    );
+    await tap('Prekliči');
+    expect(notes.entries, hasLength(2));
+    notes.failRemoval = true;
+    await tap('Odstrani gradivo');
+    await tap('Odstrani');
+    expect(find.text('Gradiva ni bilo mogoče odstraniti.'), findsOneWidget);
+    expect(notes.entries, hasLength(2));
+    await t.pump(const Duration(seconds: 5));
+    await t.pumpAndSettle();
+    notes.failRemoval = false;
+    await tap('Odstrani gradivo');
+    await tap('Odstrani');
+    expect(find.text('Poizvedbe'), findsNothing);
+    expect(find.text('Tabele'), findsOneWidget);
+    expect(notes.entries.single.id, '2');
+    expect(find.text('1'), findsOneWidget);
   });
 }
