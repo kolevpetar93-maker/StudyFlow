@@ -72,6 +72,31 @@ void main() {
     expect(await notes.list(), isEmpty);
   });
 
+  test('Arhiviranje skrije le gradiva izbranega predmeta', () async {
+    final first = await addSubject('A');
+    final second = await addSubject('B');
+    final notes = MaterialRepository(db, guestUserId);
+    await notes.add(first.id, 'Prvi', 'Vsebina A');
+    await notes.add(second.id, 'Drugi', 'Vsebina B');
+    final hiddenId = (await notes.list())
+        .firstWhere((n) => n.subjectId == first.id)
+        .id;
+    await subjects.setArchived(first.id, true);
+    await expectLater(
+      notes.remove(hiddenId),
+      throwsA(isA<NotFoundException>()),
+    );
+    expect((await notes.list()).single.subjectId, second.id);
+    await expectLater(
+      notes.add(first.id, 'X', 'Y'),
+      throwsA(isA<NotFoundException>()),
+    );
+    await subjects.setArchived(first.id, false);
+    final restored = await notes.list();
+    expect(restored.map((n) => n.title), ['Drugi', 'Prvi']);
+    expect(restored.last.body, 'Vsebina A');
+  });
+
   test('UUID v4, vrstni red in mehki izbris gradiva', () async {
     final subject = await addSubject();
     final notes = MaterialRepository(db, guestUserId, now: now);
