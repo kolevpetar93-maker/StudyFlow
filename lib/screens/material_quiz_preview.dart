@@ -3,13 +3,14 @@ import 'package:flutter/material.dart';
 import 'materials_screen.dart';
 
 class MaterialQuizPreview extends StatelessWidget {
-  const MaterialQuizPreview({super.key});
+  final String? subjectName;
+  const MaterialQuizPreview({super.key, this.subjectName});
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Kviz iz gradiva')),
+      appBar: AppBar(title: Text(subjectName ?? 'Kviz iz gradiva')),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -53,9 +54,15 @@ class MaterialQuizPreview extends StatelessWidget {
                         ),
                         const SizedBox(height: 22),
                         FilledButton.icon(
-                          onPressed: () => openMaterials(context),
+                          onPressed: () => subjectName == null
+                              ? openMaterials(context)
+                              : Navigator.pop(context),
                           icon: const Icon(Icons.auto_stories_outlined),
-                          label: const Text('Odpri učna gradiva'),
+                          label: Text(
+                            subjectName == null
+                                ? 'Odpri učna gradiva'
+                                : 'Nazaj na gradiva',
+                          ),
                         ),
                       ],
                     ),

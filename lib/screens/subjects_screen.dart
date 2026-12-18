@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'materials_screen.dart';
+import 'material_quiz_preview.dart';
 import '../models/models.dart';
 import '../providers/data_providers.dart';
 import '../services/database/data_exception.dart';
@@ -242,7 +243,20 @@ class _SubjectTile extends ConsumerWidget {
         contentPadding: const EdgeInsets.fromLTRB(16, 8, 4, 8),
         onTap: subject.archived
             ? null
-            : () => _onAction(context, ref, _SubjectAction.edit),
+            : () => Navigator.push(
+                context,
+                MaterialPageRoute<void>(
+                  builder: (ctx) => MaterialsScreen(
+                    subjectId: subject.id,
+                    onQuiz: (name) => Navigator.push(
+                      ctx,
+                      MaterialPageRoute<void>(
+                        builder: (_) => MaterialQuizPreview(subjectName: name),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
         leading: CircleAvatar(
           radius: 18,
           backgroundColor: Color(subject.color),
