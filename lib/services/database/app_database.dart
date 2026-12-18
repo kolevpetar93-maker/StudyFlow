@@ -1,5 +1,6 @@
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
+import 'package:uuid/uuid.dart';
 
 /// Uporabnik, ki uporablja aplikacijo brez prijave (gostujoči način).
 /// Po prijavi se podatki zapisujejo pod Firebase uid (#22).
@@ -11,7 +12,7 @@ const guestUserId = 'guest';
 /// sinhronizacijo v #21), povečamo različico in dodamo korak v [_upgrade],
 /// da obstoječi uporabniki ne izgubijo podatkov.
 class AppDatabase {
-  static const version = 7;
+  static const version = 9;
   static const fileName = 'studyflow.db';
 
   /// Odpre bazo na napravi. [factory] in [path] zamenjamo v testih
@@ -54,13 +55,47 @@ class AppDatabase {
   /// Obstoječa baza na napravi izvede le korake, ki jih še nima, zato
   /// uporabnik ob posodobitvi aplikacije ne izgubi podatkov.
   static Future<void> _upgrade(Database db, int from, int to) async {
-    final batch = db.batch();
+    // sqflite izvede celotno nadgradnjo v eni transakciji.
     for (var v = from + 1; v <= to; v++) {
+      if (v == 9) await _upgradeLegacyMaterials(db);
       for (final statement in migrations[v]!) {
-        batch.execute(statement);
+        await db.execute(statement);
       }
     }
+  }
+
+  /// Prototipi v5–v8 so imeli številske ključe in izbirni file_key.
+  /// Stari id ohranja vrstni red, nobena druga tabela se nanj ne sklicuje.
+  static Future<void> _upgradeLegacyMaterials(Database db) async {
+    final columns = await db.rawQuery('PRAGMA table_info(materials)');
+    if (columns.any((c) => c['name'] == 'deleted')) return;
+    final hasFile = columns.any((c) => c['name'] == 'file_key');
+    await db.execute('ALTER TABLE materials RENAME TO materials_legacy');
+    await db.execute('DROP INDEX IF EXISTS idx_materials_subject');
+    for (final sql in migrations[6]!) {
+      await db.execute(sql);
+    }
+    final now = DateTime.now().toUtc().millisecondsSinceEpoch;
+    final rows = await db.rawQuery('''
+      SELECT m.*, s.deleted AS subject_deleted
+      FROM materials_legacy m LEFT JOIN subjects s ON s.id = m.subject_id
+      ORDER BY m.id
+    ''');
+    final batch = db.batch();
+    for (final row in rows) {
+      batch.insert('materials', {
+        'id': const Uuid().v4(),
+        'subject_id': row['subject_id'],
+        'title': row['title'],
+        'body': row['body'],
+        if (hasFile) 'file_key': row['file_key'],
+        'created_at': now,
+        'updated_at': now,
+        'deleted': row['subject_deleted'],
+      });
+    }
     await batch.commit(noResult: true);
+    await db.execute('DROP TABLE materials_legacy');
   }
 
   /// Spremembe sheme po različicah (ključ je nova različica).
@@ -101,16 +136,35 @@ class AppDatabase {
     6: [
       '''
       CREATE TABLE IF NOT EXISTS materials (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        id TEXT PRIMARY KEY NOT NULL,
         subject_id TEXT NOT NULL REFERENCES subjects(id) ON DELETE CASCADE,
         title TEXT NOT NULL CHECK(length(trim(title)) > 0),
-        body TEXT NOT NULL CHECK(length(trim(body)) > 0)
+        body TEXT NOT NULL CHECK(length(trim(body)) > 0),
+        file_key TEXT,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL,
+        synced_at INTEGER,
+        deleted INTEGER NOT NULL DEFAULT 0 CHECK (deleted IN (0, 1))
       )''',
       'CREATE INDEX IF NOT EXISTS idx_materials_subject ON materials(subject_id)',
     ],
     // Prototip v5/v6 je že imel gradiva, a še ni imel rezultatov kvizov.
     // IF NOT EXISTS ohrani tako podatke iz main kot priloge prototipa.
     7: _quizSchema,
+    // V8 je uvedla file_key, ki je zdaj že v shemi v6.
+    8: [],
+    // Velja tudi za izbris predmeta, ki ga prejmemo iz Firestore.
+    9: [
+      '''
+      CREATE TRIGGER mark_materials_deleted
+      AFTER UPDATE OF deleted ON subjects
+      WHEN OLD.deleted = 0 AND NEW.deleted = 1
+      BEGIN
+        UPDATE materials
+        SET deleted = 1, updated_at = NEW.updated_at, synced_at = NULL
+        WHERE subject_id = NEW.id AND deleted = 0;
+      END''',
+    ],
   };
 
   static const _quizSchema = [

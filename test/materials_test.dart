@@ -15,7 +15,7 @@ class _Notes extends Fake implements MaterialRepository {
   Future<List<StudyNote>> list() async => List.of(entries);
   @override
   Future<void> add(String subjectId, String title, String body) async {
-    entries.add((id: 1, subjectId: subjectId, title: title, body: body));
+    entries.add((id: '1', subjectId: subjectId, title: title, body: body));
   }
 }
 
@@ -34,9 +34,9 @@ void main() {
     );
     final notes = _Notes();
     notes.entries.addAll([
-      (id: 1, subjectId: b.id, title: 'Sile', body: 'F'),
-      (id: 2, subjectId: a.id, title: 'Matrike', body: 'M'),
-      (id: 3, subjectId: a.id, title: 'Vektorji', body: 'V'),
+      (id: '1', subjectId: b.id, title: 'Sile', body: 'F'),
+      (id: '2', subjectId: a.id, title: 'Matrike', body: 'M'),
+      (id: '3', subjectId: a.id, title: 'Vektorji', body: 'V'),
     ]);
     await t.pumpWidget(
       ProviderScope(
