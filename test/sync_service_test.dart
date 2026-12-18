@@ -5,6 +5,7 @@ import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:studyflow/models/models.dart';
 import 'package:studyflow/services/database/app_database.dart';
+import 'package:studyflow/services/database/material_repository.dart';
 import 'package:studyflow/services/database/session_repository.dart';
 import 'package:studyflow/services/database/subject_repository.dart';
 import 'package:studyflow/services/database/task_repository.dart';
@@ -191,12 +192,16 @@ void main() {
     addTearDown(tablet.db.close);
     await tablet.sync.sync('ana');
 
+    final notes = MaterialRepository(tablet.db, 'ana', now: now);
+    await notes.add(math.id, 'Vaje', 'Zapisi');
     tick();
     await phone.subjects.delete(math.id);
     await phone.sync.sync('ana');
     await tablet.sync.sync('ana');
 
     expect(await tablet.subjects.getSubjects('ana'), isEmpty);
+    expect((await tablet.db.query('materials')).single['deleted'], 1);
+    expect(await notes.list(), isEmpty);
   });
 
   test('enako ime z dveh naprav ohrani oba predmeta', () async {
