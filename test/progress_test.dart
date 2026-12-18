@@ -1,3 +1,4 @@
+import 'package:studyflow/screens/materials_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -71,6 +72,47 @@ void main() {
     }
     expect((await store.history('a')).map((r) => r.score), [2, 1]);
     expect(await store.history(guestUserId), isEmpty);
+  });
+
+  testWidgets('Predogled iz gradiv ne ustvari poskusa in odpre knjižnico', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(360, 780));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final store = _Results();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          studyStatsProvider.overrideWith((ref) async => StudyStats.empty),
+          quizStoreProvider.overrideWithValue(store),
+          subjectsProvider.overrideWith((ref) async => []),
+          materialsProvider.overrideWith((ref) async => []),
+        ],
+        child: const MaterialApp(home: Scaffold(body: ProgressScreen())),
+      ),
+    );
+    await tester.pumpAndSettle();
+    Future<void> tap(String label) async {
+      final button = find.text(label);
+      await tester.ensureVisible(button);
+      await tester.pumpAndSettle();
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+    }
+
+    await tap('Kviz iz gradiva');
+    expect(find.text('Kvizov iz gradiv še ni'), findsOneWidget);
+    expect(find.byType(RadioListTile<int>), findsNothing);
+    expect(find.textContaining('Rezultat:'), findsNothing);
+    await tap('Odpri učna gradiva');
+    expect(find.byType(MaterialsScreen), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('Preizkusi znanje'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('Reši kratek kviz'), findsOneWidget);
+    expect(store.saved, isEmpty);
   });
 
   testWidgets('Mobilni graf se osveži, kviz shrani le končan poskus', (

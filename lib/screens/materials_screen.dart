@@ -27,7 +27,9 @@ void openMaterials(BuildContext context) =>
         .push(MaterialPageRoute<void>(builder: (_) => const MaterialsScreen()));
 
 class MaterialsScreen extends ConsumerWidget {
-  const MaterialsScreen({super.key});
+  final String? subjectId;
+  final ValueChanged<String>? onQuiz;
+  const MaterialsScreen({super.key, this.subjectId, this.onQuiz});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -35,7 +37,9 @@ class MaterialsScreen extends ConsumerWidget {
     final notes = ref.watch(materialsProvider);
     final colors = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Učna gradiva')),
+      appBar: AppBar(
+        title: Text(subjectId == null ? 'Učna gradiva' : 'Predmet'),
+      ),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -58,7 +62,13 @@ class MaterialsScreen extends ConsumerWidget {
                   return const Center(child: CircularProgressIndicator());
                 }
                 final all = notes.requireValue;
-                final items = subjects.requireValue;
+                final items = subjects.requireValue
+                    .where((s) => subjectId == null || s.id == subjectId)
+                    .toList();
+                if (subjectId != null && items.isEmpty) {
+                  return const Center(child: Text('Predmet ni več na voljo.'));
+                }
+                final selected = subjectId == null ? null : items.single;
                 return ListView(
                   padding: const EdgeInsets.all(18),
                   children: [
@@ -76,7 +86,7 @@ class MaterialsScreen extends ConsumerWidget {
                             ),
                             const SizedBox(height: 12),
                             Text(
-                              'Moja knjižnica',
+                              selected?.name ?? 'Moja knjižnica',
                               style: Theme.of(context).textTheme.headlineSmall
                                   ?.copyWith(
                                     color: colors.onPrimaryContainer,
@@ -85,13 +95,24 @@ class MaterialsScreen extends ConsumerWidget {
                             ),
                             const SizedBox(height: 6),
                             Text(
-                              items.isEmpty
+                              selected != null
+                                  ? (selected.description ??
+                                        'Učna gradiva so shranjena na tej napravi.')
+                                  : items.isEmpty
                                   ? 'Najprej dodaj predmet na zavihku Predmeti.'
                                   : 'Izberi predmet in dodaj gradivo. Gradiva ostanejo na tej napravi.',
                               style: TextStyle(
                                 color: colors.onPrimaryContainer,
                               ),
                             ),
+                            if (selected != null && onQuiz != null) ...[
+                              const SizedBox(height: 16),
+                              FilledButton.icon(
+                                onPressed: () => onQuiz!(selected.name),
+                                icon: const Icon(Icons.quiz_outlined),
+                                label: const Text('Preizkusi znanje'),
+                              ),
+                            ],
                           ],
                         ),
                       ),
@@ -101,6 +122,7 @@ class MaterialsScreen extends ConsumerWidget {
                       _SubjectNotes(
                         key: ValueKey(subject.id),
                         subject: subject,
+                        singleSubject: selected != null,
                         notes: all
                             .where((n) => n.subjectId == subject.id)
                             .toList(),
@@ -127,7 +149,13 @@ class MaterialsScreen extends ConsumerWidget {
 class _SubjectNotes extends ConsumerWidget {
   final Subject subject;
   final List<StudyNote> notes;
-  const _SubjectNotes({super.key, required this.subject, required this.notes});
+  final bool singleSubject;
+  const _SubjectNotes({
+    super.key,
+    required this.singleSubject,
+    required this.subject,
+    required this.notes,
+  });
 
   Future<void> _attach(BuildContext context, WidgetRef ref) async {
     final repo = ref.read(materialRepositoryProvider);
@@ -252,7 +280,7 @@ class _SubjectNotes extends ConsumerWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  subject.name,
+                  singleSubject ? 'Učna gradiva' : subject.name,
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
               ),

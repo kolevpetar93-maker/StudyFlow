@@ -85,6 +85,60 @@ void main() {
     expect(find.byType(SubjectsScreen), findsOneWidget);
   });
 
+  testWidgets('Predogled kviza se vrne na gradiva izbranega predmeta', (
+    t,
+  ) async {
+    t.view.physicalSize = const Size(360, 740);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final subjects = FakeSubjectRepository();
+    final a = await subjects.create(
+      userId: guestUserId,
+      name: 'Algebra',
+      color: 0xff112233,
+    );
+    final b = await subjects.create(
+      userId: guestUserId,
+      name: 'Fizika',
+      color: 0xff332211,
+    );
+    final notes = _Notes();
+    notes.entries.addAll([
+      (id: '1', subjectId: b.id, title: 'Sile', body: 'F', fileKey: null),
+      (id: '2', subjectId: a.id, title: 'Matrike', body: 'M', fileKey: null),
+    ]);
+    await t.pumpWidget(
+      ProviderScope(
+        overrides: [
+          subjectRepositoryProvider.overrideWithValue(subjects),
+          materialRepositoryProvider.overrideWithValue(notes),
+        ],
+        child: const MaterialApp(home: Scaffold(body: SubjectsScreen())),
+      ),
+    );
+    await t.pumpAndSettle();
+    Future<void> tap(String label) async {
+      await t.ensureVisible(find.text(label));
+      await t.tap(find.text(label));
+      await t.pumpAndSettle();
+    }
+
+    await tap('Algebra');
+    expect(find.text('Matrike'), findsOneWidget);
+    expect(find.text('Sile'), findsNothing);
+    await tap('Preizkusi znanje');
+    expect(find.text('Algebra'), findsOneWidget);
+    expect(find.text('Kvizov iz gradiv še ni'), findsOneWidget);
+    await tap('Nazaj na gradiva');
+    expect(find.text('Matrike'), findsOneWidget);
+    expect(find.text('Sile'), findsNothing);
+    await t.pageBack();
+    await t.pumpAndSettle();
+    await tap('Fizika');
+    expect(find.text('Sile'), findsOneWidget);
+    expect(find.text('Matrike'), findsNothing);
+  });
+
   testWidgets('Predmet brez gradiv', (t) async {
     t.view.physicalSize = const Size(360, 740);
     t.view.devicePixelRatio = 1;

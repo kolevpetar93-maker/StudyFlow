@@ -6,6 +6,7 @@ import '../providers/data_providers.dart';
 import '../providers/quiz_results.dart';
 import '../services/database/data_exception.dart';
 import '../widgets/study_style.dart';
+import 'material_quiz_preview.dart';
 
 class QuizHistory extends ConsumerWidget {
   const QuizHistory({super.key});
@@ -47,6 +48,15 @@ class QuizHistory extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: 14),
+          OutlinedButton.icon(
+            icon: const Icon(Icons.auto_stories_outlined),
+            label: const Text('Kviz iz gradiva'),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const MaterialQuizPreview(),
+              ),
+            ),
+          ),
           OutlinedButton.icon(
             icon: const Icon(Icons.quiz_outlined),
             label: const Text('Reši kratek kviz'),

@@ -88,13 +88,15 @@ void main() {
     expect(repo.subjects, hasLength(1));
   });
 
-  testWidgets('dotik predmeta odpre urejanje in shrani novo ime', (
+  testWidgets('meni predmeta odpre urejanje in shrani novo ime', (
     tester,
   ) async {
     await addSubject('Matematika');
     await openSubjects(tester);
 
-    await tester.tap(find.text('Matematika'));
+    await tester.tap(find.byTooltip('Možnosti za Matematika'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Uredi'));
     await tester.pumpAndSettle();
     expect(find.text('Uredi predmet'), findsOneWidget);
 
