@@ -1,4 +1,9 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../services/material_files.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/subject.dart';
@@ -82,7 +87,7 @@ class MaterialsScreen extends ConsumerWidget {
                             Text(
                               items.isEmpty
                                   ? 'Najprej dodaj predmet na zavihku Predmeti.'
-                                  : 'Izberi predmet in dodaj zapiske ali povezavo. Gradiva ostanejo na tej napravi.',
+                                  : 'Izberi predmet in dodaj gradivo. Gradiva ostanejo na tej napravi.',
                               style: TextStyle(
                                 color: colors.onPrimaryContainer,
                               ),
@@ -124,6 +129,60 @@ class _SubjectNotes extends ConsumerWidget {
   final List<StudyNote> notes;
   const _SubjectNotes({super.key, required this.subject, required this.notes});
 
+  Future<void> _attach(BuildContext context, WidgetRef ref) async {
+    final repo = ref.read(materialRepositoryProvider);
+    try {
+      final file = await MaterialFiles.pick();
+      if (file == null) return;
+      try {
+        if (!context.mounted || ref.read(materialRepositoryProvider) != repo) {
+          await MaterialFiles.remove(file.key);
+          return;
+        }
+        final size = file.size < 1048576
+            ? '${(file.size / 1024).ceil()} KB'
+            : '${(file.size / 1048576).toStringAsFixed(1)} MB';
+        final ext = file.key.split('.').last.toUpperCase();
+        await repo.add(
+          subject.id,
+          file.name,
+          '$ext · $size',
+          fileKey: file.key,
+        );
+      } catch (_) {
+        await MaterialFiles.remove(file.key);
+        rethrow;
+      }
+      if (context.mounted) ref.invalidate(materialsProvider);
+    } catch (e) {
+      if (!context.mounted) return;
+      final message = switch (e) {
+        PlatformException(code: 'size') =>
+          'Izberi datoteko, ki ni prazna in ne presega 50 MB.',
+        PlatformException(code: 'format') => 'Ta vrsta datoteke ni podprta.',
+        _ => 'Datoteke ni bilo mogoče shraniti. Preveri prostor na napravi.',
+      };
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
+    }
+  }
+
+  Future<void> _open(BuildContext context, String key) async {
+    try {
+      await MaterialFiles.open(key);
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Preveri, ali je datoteka na voljo in imaš nameščen ustrezen pregledovalnik.',
+            ),
+          ),
+        );
+      }
+    }
+  }
+
   Future<void> _remove(
     BuildContext context,
     WidgetRef ref,
@@ -133,7 +192,13 @@ class _SubjectNotes extends ConsumerWidget {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Odstrani gradivo?'),
-        content: SingleChildScrollView(child: Text(note.title)),
+        content: SingleChildScrollView(
+          child: Text(
+            note.fileKey == null
+                ? note.title
+                : '${note.title}\n\nOdstranjena bo le kopija v aplikaciji. Izvirnik ostane na napravi.',
+          ),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
@@ -150,6 +215,21 @@ class _SubjectNotes extends ConsumerWidget {
     try {
       await ref.read(materialRepositoryProvider).remove(note.id);
       if (context.mounted) ref.invalidate(materialsProvider);
+      if (note.fileKey != null) {
+        try {
+          await MaterialFiles.remove(note.fileKey!);
+        } catch (_) {
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text(
+                  'Zapis je odstranjen, lokalne kopije pa ni bilo mogoče izbrisati.',
+                ),
+              ),
+            );
+          }
+        }
+      }
     } catch (_) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -188,6 +268,9 @@ class _SubjectNotes extends ConsumerWidget {
             ExpansionTile(
               key: ValueKey(note.id),
               tilePadding: EdgeInsets.zero,
+              leading: Icon(
+                note.fileKey == null ? Icons.notes_rounded : Icons.attach_file,
+              ),
               title: Text(note.title),
               expandedCrossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -195,6 +278,12 @@ class _SubjectNotes extends ConsumerWidget {
                   width: double.infinity,
                   child: SelectableText(note.body),
                 ),
+                if (note.fileKey != null)
+                  TextButton.icon(
+                    onPressed: () => _open(context, note.fileKey!),
+                    icon: const Icon(Icons.open_in_new),
+                    label: const Text('Odpri datoteko'),
+                  ),
                 TextButton.icon(
                   onPressed: () => _remove(context, ref, note),
                   icon: const Icon(Icons.delete_outline),
@@ -202,6 +291,20 @@ class _SubjectNotes extends ConsumerWidget {
                 ),
               ],
             ),
+          if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) ...[
+            FilledButton.tonalIcon(
+              onPressed: () => _attach(context, ref),
+              icon: const Icon(Icons.attach_file),
+              label: const Text('Priloži datoteko'),
+            ),
+            const SizedBox(height: 6),
+            const Text(
+              'PDF, Word, PowerPoint, Excel, slike in besedilo · do 50 MB',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 12),
+            ),
+            const SizedBox(height: 8),
+          ],
           OutlinedButton.icon(
             onPressed: () => showDialog<void>(
               context: context,

@@ -4,7 +4,13 @@ import 'package:uuid/uuid.dart';
 import '../../models/model_utils.dart';
 import 'data_exception.dart';
 
-typedef StudyNote = ({String id, String subjectId, String title, String body});
+typedef StudyNote = ({
+  String id,
+  String subjectId,
+  String title,
+  String body,
+  String? fileKey,
+});
 
 class MaterialRepository {
   final Database db;
@@ -36,32 +42,38 @@ class MaterialRepository {
           subjectId: row['subject_id'] as String,
           title: row['title'] as String,
           body: row['body'] as String,
+          fileKey: row['file_key'] as String?,
         ),
     ];
   });
 
-  Future<void> add(String subjectId, String title, String body) =>
-      guardDb(() async {
-        if (title.trim().isEmpty || body.trim().isEmpty) {
-          throw const ValidationException('Manjka naslov ali vsebina.');
-        }
-        await db.transaction((txn) async {
-          final match = await txn.rawQuery('$_active AND id = ?', [
-            userId,
-            subjectId,
-          ]);
-          if (match.isEmpty) throw const NotFoundException('Predmet');
-          final now = encodeDate(_now());
-          await txn.insert('materials', {
-            'id': _newId(),
-            'created_at': now,
-            'updated_at': now,
-            'subject_id': subjectId,
-            'title': title.trim(),
-            'body': body.trim(),
-          });
-        });
+  Future<void> add(
+    String subjectId,
+    String title,
+    String body, {
+    String? fileKey,
+  }) => guardDb(() async {
+    if (title.trim().isEmpty || body.trim().isEmpty) {
+      throw const ValidationException('Manjka naslov ali vsebina.');
+    }
+    await db.transaction((txn) async {
+      final match = await txn.rawQuery('$_active AND id = ?', [
+        userId,
+        subjectId,
+      ]);
+      if (match.isEmpty) throw const NotFoundException('Predmet');
+      final now = encodeDate(_now());
+      await txn.insert('materials', {
+        'id': _newId(),
+        'created_at': now,
+        'updated_at': now,
+        'subject_id': subjectId,
+        'title': title.trim(),
+        'body': body.trim(),
+        'file_key': fileKey,
       });
+    });
+  });
 
   Future<void> remove(String id) => guardDb(() async {
     final count = await db.update(

@@ -158,6 +158,35 @@ void main() {
     expect((await notes.list()).single.title, 'A');
   });
 
+  test('Odstranitev priloge z enakim imenom ohrani drugo kopijo', () async {
+    final subject = await addSubject();
+    final notes = MaterialRepository(db, guestUserId);
+    await notes.add(
+      subject.id,
+      'Vaje.pdf',
+      'PDF · 50 KB',
+      fileKey: 'local.pdf',
+    );
+    await notes.add(
+      subject.id,
+      'Vaje.pdf',
+      'PDF · 30 KB',
+      fileKey: 'other.pdf',
+    );
+    final files = await notes.list();
+    final selected = files.singleWhere((note) => note.fileKey == 'other.pdf');
+    expect(selected.subjectId, subject.id);
+    expect(selected.title, 'Vaje.pdf');
+    await notes.remove(selected.id);
+    expect((await notes.list()).single.fileKey, 'local.pdf');
+    final removed = await db.query(
+      'materials',
+      where: 'id = ?',
+      whereArgs: [selected.id],
+    );
+    expect(removed.single['deleted'], 1);
+  });
+
   group('Baza', () {
     test('ustvari tabele in gostujočega uporabnika', () async {
       final tables = await db.rawQuery(

@@ -126,7 +126,7 @@ void main() {
         expect((await repo.list()).single.id, hasLength(36));
         expect((await repo.list()).single.body, 'Zapisi');
         if (prototype && version >= 6) {
-          expect((await db.query('materials')).single['file_key'], 'vaje.pdf');
+          expect((await repo.list()).single.fileKey, 'vaje.pdf');
         }
       }
       if (!prototype || version >= 7) {
@@ -134,7 +134,8 @@ void main() {
       } else {
         expect(results, isEmpty);
       }
-      await repo.add('s', 'Novo', 'Vsebina');
+      await repo.add('s', 'Novo', 'Vsebina', fileKey: 'nova.pdf');
+      expect((await repo.list()).first.fileKey, 'nova.pdf');
       expect((await repo.list()).first.title, 'Novo');
     });
   }
